@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>Deposit Guard</title>
+    <style>body{font:14px system-ui,sans-serif;width:320px;margin:12px}label{display:block;margin:8px 0 4px}input[type=text]{width:100%;box-sizing:border-box;padding:6px}textarea{width:100%;box-sizing:border-box;height:90px;font:12px monospace}button{margin-top:10px;padding:6px 12px}small{color:#666}</style>
+  </head>
+  <body>
+    <h3 style="margin:0 0 8px">Deposit Guard</h3>
+    <label><input type="checkbox" id="enabled" /> Check transactions before signing</label>
+    <label for="rpc">RPC per chain id (one per line: <code>chainid=url</code>)</label>
+    <textarea id="rpc"></textarea>
+    <small>Dry runs go to these nodes. Your address and public key are sent with each dry run; nothing else.</small><br />
+    <button id="save">Save</button> <span id="status"></span>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
