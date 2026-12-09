@@ -1,0 +1,30 @@
+{
+  "data": {
+    "transactions": [
+      {
+        "index": 0, "hash": "tx-alice-post", "success": true, "block_height": 10, "gas_used": 900000,
+        "messages": [{"typeUrl": "exec", "value": {"__typename": "MsgCall", "caller": "g1alice", "pkg_path": "gno.land/r/nym-deleo123/reclaim/demo/unfairbook", "func": "AddPost"}}],
+        "response": {"events": [
+          {"__typename": "GnoEvent", "type": "PostAdded", "pkg_path": "gno.land/r/nym-deleo123/reclaim/demo/unfairbook", "attrs": [{"key": "id", "value": "0000001"}, {"key": "author", "value": "g1alice"}]},
+          {"__typename": "UnknownEvent", "value": "{\"@type\":\"/tm.StorageDepositEvent\",\"bytes_delta\":\"3200\",\"fee_delta\":{\"denom\":\"ugnot\",\"amount\":\"320000\"},\"pkg_path\":\"gno.land/r/nym-deleo123/reclaim/demo/unfairbook\"}"}
+        ]}
+      },
+      {
+        "index": 0, "hash": "tx-mod-delete", "success": true, "block_height": 12, "gas_used": 800000,
+        "messages": [{"typeUrl": "exec", "value": {"__typename": "MsgCall", "caller": "g1mod", "pkg_path": "gno.land/r/nym-deleo123/reclaim/demo/unfairbook", "func": "ModeratorDelete"}}],
+        "response": {"events": [
+          {"__typename": "GnoEvent", "type": "PostDeleted", "pkg_path": "gno.land/r/nym-deleo123/reclaim/demo/unfairbook", "attrs": [{"key": "id", "value": "0000001"}, {"key": "author", "value": "g1alice"}, {"key": "by", "value": "g1mod"}]},
+          {"__typename": "UnknownEvent", "value": "{\"@type\":\"/tm.StorageUnlockEvent\",\"bytes_delta\":\"-3100\",\"fee_refund\":{\"denom\":\"ugnot\",\"amount\":\"310000\"},\"pkg_path\":\"gno.land/r/nym-deleo123/reclaim/demo/unfairbook\",\"refund_withheld\":false}"}
+        ]}
+      },
+      {
+        "index": 0, "hash": "tx-alice-release", "success": true, "block_height": 15, "gas_used": 700000,
+        "messages": [{"typeUrl": "exec", "value": {"__typename": "MsgCall", "caller": "g1alice", "pkg_path": "gno.land/r/nym-deleo123/reclaim/demo/fairbook", "func": "Release"}}],
+        "response": {"events": [
+          {"__typename": "GnoEvent", "type": "ReclaimRecordReleased", "pkg_path": "gno.land/r/nym-deleo123/reclaim/demo/fairbook", "attrs": [{"key": "id", "value": "0000001"}, {"key": "owner", "value": "g1alice"}, {"key": "by", "value": "g1alice"}, {"key": "est_bytes", "value": "700"}]},
+          {"__typename": "UnknownEvent", "value": "{\"@type\":\"/tm.StorageUnlockEvent\",\"bytes_delta\":\"-690\",\"fee_refund\":{\"denom\":\"ugnot\",\"amount\":\"69000\"},\"pkg_path\":\"gno.land/r/nym-deleo123/reclaim/demo/fairbook\",\"refund_withheld\":false}"}
+        ]}
+      }
+    ]
+  }
+}
