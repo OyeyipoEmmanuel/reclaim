@@ -1,0 +1,59 @@
+name: ci
+on:
+  push: { branches: [main] }
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.24" }
+      - run: test -z "$(gofmt -l cmd internal services)"
+      - run: go vet ./...
+      - run: go test ./...
+
+  gno:
+    # Unit tests for the packages and realms, then the real-node refund test.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: reclaim }
+      - uses: actions/checkout@v4
+        with: { repository: gnolang/gno, path: gno }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: gno/go.mod }
+      - run: cd gno/gnovm && make install
+      - run: cd reclaim/realms && gno test ./p/... ./r/...
+      - run: GNO_REPO=$GITHUB_WORKSPACE/gno reclaim/scripts/run-integration.sh
+
+  ts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install
+      - run: pnpm --filter @reclaim/sdk build
+      - run: pnpm --filter @reclaim/sdk test
+      - run: pnpm --filter @reclaim/web typecheck
+      - run: pnpm --filter @reclaim/web build
+      - run: pnpm --filter @reclaim/extension typecheck
+      - run: pnpm --filter @reclaim/extension build
+
+  lint-demo-realms:
+    # Dogfood the lint action: SARIF goes to code scanning. Demo realms that are
+    # unfair on purpose are excluded from the failing check.
+    runs-on: ubuntu-latest
+    permissions: { contents: read, security-events: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/reclaim-lint
+        with:
+          paths: realms/r/nym-deleo123/reclaim/demo/fairbook realms/r/nym-deleo123/reclaim/demo/expiringboard realms/r/nym-deleo123/reclaim/registry
+          fail-on: high

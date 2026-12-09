@@ -1,0 +1,35 @@
+name: Reclaim lint
+description: Checks Gno realms for storage-deposit fairness problems (refund capture, no exit, unbounded writes) and uploads SARIF to code scanning.
+inputs:
+  paths:
+    description: Space-separated realm directories to lint.
+    required: true
+  fail-on:
+    description: Fail the job on findings at or above this severity (high | medium | none).
+    default: high
+  upload-sarif:
+    description: Upload results to GitHub code scanning (needs security-events write).
+    default: "true"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v5
+      with: { go-version: "1.24" }
+    - name: Build reclaim CLI
+      shell: bash
+      run: cd "${{ github.action_path }}/../../.." && go build -o "$RUNNER_TEMP/reclaim" ./cmd/reclaim
+    - name: Lint
+      id: lint
+      shell: bash
+      run: |
+        set +e
+        "$RUNNER_TEMP/reclaim" lint -format sarif -fail-on none ${{ inputs.paths }} > "$RUNNER_TEMP/reclaim.sarif"
+        "$RUNNER_TEMP/reclaim" lint -fail-on "${{ inputs.fail-on }}" ${{ inputs.paths }}
+        echo "status=$?" >> "$GITHUB_OUTPUT"
+    - name: Upload SARIF
+      if: inputs.upload-sarif == 'true'
+      uses: github/codeql-action/upload-sarif@v3
+      with: { sarif_file: "${{ runner.temp }}/reclaim.sarif", category: reclaim }
+    - name: Result
+      shell: bash
+      run: exit ${{ steps.lint.outputs.status }}
