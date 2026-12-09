@@ -1,0 +1,16 @@
+node_modules/
+.next/
+dist/
+.output/
+.turbo/
+.plasmo/
+.wxt/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+/bin/
+gnodev-data/
+playwright-report/
+test-results/
