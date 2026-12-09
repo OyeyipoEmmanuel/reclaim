@@ -1,0 +1,17 @@
+{
+  "name": "reclaim",
+  "private": true,
+  "license": "Apache-2.0",
+  "packageManager": "pnpm@10.26.0",
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "test": "turbo run test",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck"
+  },
+  "devDependencies": {
+    "turbo": "^2.5.0",
+    "typescript": "^5.8.3"
+  }
+}
