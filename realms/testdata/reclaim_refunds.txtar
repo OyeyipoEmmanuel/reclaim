@@ -1,0 +1,99 @@
+# Reclaim: who receives the refund? Proven on a real node.
+#
+# Run with scripts/run-integration.sh (copies this file into the gno repo's
+# integration testdata and the Reclaim packages into its examples tree).
+#
+# Lock events carry "fee_delta", unlock (refund) events carry "fee_refund".
+# A refund is paid to the SIGNER of the transaction that emits the unlock event.
+
+loadpkg gno.land/p/nym-deleo123/reclaim/terms
+loadpkg gno.land/p/nym-deleo123/reclaim/size
+loadpkg gno.land/p/nym-deleo123/reclaim/owned
+loadpkg gno.land/r/nym-deleo123/reclaim/registry
+loadpkg gno.land/r/nym-deleo123/reclaim/demo/unfairbook
+loadpkg gno.land/r/nym-deleo123/reclaim/demo/fairbook
+loadpkg gno.land/r/nym-deleo123/reclaim/demo/expiringboard
+loadpkg gno.land/r/nym-deleo123/reclaim/demo/drain
+
+adduser alice
+adduser mod
+
+gnoland start
+
+## --- Scenario 1: unfairbook — the moderator captures Alice's refund ---
+
+gnokey maketx call -pkgpath gno.land/r/nym-deleo123/reclaim/demo/unfairbook -func AddPost -args 'hello from alice, I paid for these bytes' -gas-fee 1000000ugnot -gas-wanted 30000000 -broadcast -chainid=tendermint_test alice
+stdout OK!
+stdout 'fee_delta'
+
+gnokey maketx call -pkgpath gno.land/r/nym-deleo123/reclaim/demo/unfairbook -func BecomeModerator -gas-fee 1000000ugnot -gas-wanted 30000000 -broadcast -chainid=tendermint_test mod
+stdout OK!
+
+gnokey maketx call -pkgpath gno.land/r/nym-deleo123/reclaim/demo/unfairbook -func ModeratorDelete -args '0000001' -gas-fee 1000000ugnot -gas-wanted 30000000 -broadcast -chainid=tendermint_test mod
+stdout OK!
+# The unlock happens in the moderator's tx: the moderator is refunded for Alice's bytes.
+stdout 'fee_refund'
+
+## --- Scenario 2: fairbook — moderators can only hide; Alice gets her own refund ---
+
+gnokey maketx call -pkgpath gno.land/r/nym-deleo123/reclaim/demo/fairbook -func AddPost -args 'hello from alice on fairbook' -gas-fee 1000000ugnot -gas-wanted 30000000 -broadcast -chainid=tendermint_test alice
+stdout OK!
+stdout 'fee_delta'
+
+gnokey maketx call -pkgpath gno.land/r/nym-deleo123/reclaim/demo/fairbook -func BecomeModerator -gas-fee 1000000ugnot -gas-wanted 30000000 -broadcast -chainid=tendermint_test mod
+stdout OK!
+
+gnokey maketx call -pkgpath gno.land/r/nym-deleo123/reclaim/demo/fairbook -func Hide -args '0000001' -args 'spam' -gas-fee 1000000ugnot -gas-wanted 30000000 -broadcast -chainid=tendermint_test mod
+stdout OK!
+! stdout 'fee_refund'
+
+! gnokey maketx call -pkgpath gno.land/r/nym-deleo123/reclaim/demo/fairbook -func Release -args '0000001' -gas-fee 1000000ugnot -gas-wanted 30000000 -broadcast -chainid=tendermint_test mod
+stderr 'only the record''s owner'
+
+gnokey maketx call -pkgpath gno.land/r/nym-deleo123/reclaim/demo/fairbook -func Release -args '0000001' -gas-fee 1000000ugnot -gas-wanted 30000000 -broadcast -chainid=tendermint_test alice
+stdout OK!
+stdout 'fee_refund'
+stdout 'ReclaimRecordReleased'
+
+## --- Scenario 3: registry — register and reclaim through ReclaimFrom ---
+
+gnokey maketx call -pkgpath gno.land/r/nym-deleo123/reclaim/demo/fairbook -func RegisterWithReclaim -gas-fee 1000000ugnot -gas-wanted 30000000 -broadcast -chainid=tendermint_test mod
+stdout OK!
+stdout 'ReclaimRealmRegistered'
+
+gnokey maketx call -pkgpath gno.land/r/nym-deleo123/reclaim/demo/fairbook -func AddPost -args 'second post' -gas-fee 1000000ugnot -gas-wanted 30000000 -broadcast -chainid=tendermint_test alice
+stdout OK!
+
+gnokey maketx call -pkgpath gno.land/r/nym-deleo123/reclaim/registry -func ReclaimFrom -args 'gno.land/r/nym-deleo123/reclaim/demo/fairbook' -args '10' -gas-fee 1000000ugnot -gas-wanted 30000000 -broadcast -chainid=tendermint_test alice
+stdout OK!
+stdout 'fee_refund'
+stdout 'Reclaimed'
+
+## --- Scenario 4: drain — surprise deposits in a realm you didn't call ---
+
+gnokey maketx call -pkgpath gno.land/r/nym-deleo123/reclaim/demo/drain -func Greet -args 'alice' -gas-fee 1000000ugnot -gas-wanted 60000000 -broadcast -chainid=tendermint_test alice
+stdout OK!
+stdout 'gno.land/r/nym-deleo123/reclaim/demo/unfairbook'
+
+## --- Scenario 5: "Reclaim all" as a MsgRun script (what the web app sends) ---
+# The run realm counts as the user, and the refund goes to the user's own address.
+
+gnokey maketx call -pkgpath gno.land/r/nym-deleo123/reclaim/demo/fairbook -func AddPost -args 'third post' -gas-fee 1000000ugnot -gas-wanted 30000000 -broadcast -chainid=tendermint_test alice
+stdout OK!
+
+gnokey maketx run -gas-fee 1000000ugnot -gas-wanted 30000000 -broadcast -chainid=tendermint_test alice $WORK/run/reclaimall.gno
+stdout OK!
+stdout 'fee_refund'
+stdout 'Reclaimed'
+stdout $alice_user_addr
+stdout 'gno.land/r/nym-deleo123/reclaim/demo/fairbook 1'
+
+-- run/reclaimall.gno --
+package main
+
+import "gno.land/r/nym-deleo123/reclaim/registry"
+
+func main(cur realm) {
+	n, b := registry.ReclaimFrom(cross(cur), "gno.land/r/nym-deleo123/reclaim/demo/fairbook", 50)
+	println("gno.land/r/nym-deleo123/reclaim/demo/fairbook", n, b)
+}
