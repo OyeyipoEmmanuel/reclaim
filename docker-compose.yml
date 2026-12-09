@@ -1,0 +1,95 @@
+# Local stack. The chain itself runs outside compose:
+#   WSL/Linux:  scripts/dev.sh -node-rpc-listener 0.0.0.0:26657
+# Services reach it at host.docker.internal:26657.
+#
+#   docker compose up -d --build
+#   docker compose run --rm analyzer      # grade realms once
+# Web: http://localhost:3000   API: http://localhost:8080/v1/openapi.json
+
+x-chain: &chain
+  RPC_URL: ${RPC_URL:-http://host.docker.internal:26657}
+  REGISTRY_PATH: ${REGISTRY_PATH:-gno.land/r/nym-deleo123/reclaim/registry}
+  INDEX_PATH: ${INDEX_PATH:-gno.land/r/nym-deleo123/reclaim/index}
+  DATABASE_URL: postgres://reclaim:reclaim@postgres:5432/reclaim?sslmode=disable
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: reclaim
+      POSTGRES_PASSWORD: reclaim
+      POSTGRES_DB: reclaim
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "reclaim"]
+      interval: 3s
+      retries: 20
+
+  # Block/tx indexer for gno.land (github.com/gnolang/tx-indexer).
+  # Build it from source if the image tag below is not available.
+  tx-indexer:
+    image: ${TX_INDEXER_IMAGE:-ghcr.io/gnolang/tx-indexer:latest}
+    user: "0:0" # the image runs as non-root, which cannot write a fresh named volume
+    command: ["start", "-remote", "${RPC_URL:-http://host.docker.internal:26657}", "-db-path", "/data/indexer-db", "-listen-address", "0.0.0.0:8546"]
+    ports: ["8546:8546"]
+    volumes: [txidx:/data]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+
+  indexer:
+    build: { context: ., dockerfile: deploy/go.Dockerfile, args: { SERVICE: indexer } }
+    environment:
+      <<: *chain
+      TXINDEXER_URL: http://tx-indexer:8546/graphql/query
+      START_HEIGHT: ${START_HEIGHT:-1}
+    depends_on: { postgres: { condition: service_healthy }, tx-indexer: { condition: service_started } }
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    restart: unless-stopped
+
+  api:
+    build: { context: ., dockerfile: deploy/go.Dockerfile, args: { SERVICE: api } }
+    environment:
+      <<: *chain
+      ADDR: ":8080"
+      RATE_PER_MIN: ${RATE_PER_MIN:-120}
+    ports: ["8080:8080"]
+    depends_on: { postgres: { condition: service_healthy } }
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    restart: unless-stopped
+
+  notifier:
+    build: { context: ., dockerfile: deploy/go.Dockerfile, args: { SERVICE: notifier } }
+    environment:
+      <<: *chain
+      WEB_URL: ${WEB_URL:-http://localhost:3000}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-Reclaim <alerts@example.com>}
+    depends_on: { postgres: { condition: service_healthy } }
+    restart: unless-stopped
+
+  analyzer:
+    build: { context: ., dockerfile: deploy/go.Dockerfile, args: { SERVICE: analyzer } }
+    environment:
+      <<: *chain
+      REALM_PREFIX: ${REALM_PREFIX:-gno.land/r/}
+      REPORT_DIR: /reports
+    volumes: [reports:/reports]
+    depends_on: { postgres: { condition: service_healthy } }
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    profiles: ["jobs"]   # run with: docker compose run --rm analyzer
+
+  web:
+    build:
+      context: .
+      dockerfile: deploy/web.Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:8080}
+        NEXT_PUBLIC_RPC_URL: ${PUBLIC_RPC_URL:-http://localhost:26657}
+    ports: ["3000:3000"]
+    depends_on: [api]
+
+volumes:
+  pgdata: {}
+  txidx: {}
+  reports: {}
