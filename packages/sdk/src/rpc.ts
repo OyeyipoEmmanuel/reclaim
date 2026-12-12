@@ -1,3 +1,4 @@
+import { depositFromJSON, type DepositChange } from "./events.js";
 // Minimal tm2 JSON-RPC client for read-only queries (no keys involved).
 
 export function b64encode(bytes: Uint8Array): string {
@@ -64,6 +65,25 @@ export class ChainRpc {
   /** vm/qeval "<pkg>.<expr>" — raw typed result, e.g. `("x" string)`. */
   async eval(pkg: string, expr: string): Promise<string> {
     return new TextDecoder().decode(await this.abciQuery("vm/qeval", `${pkg}.${expr}`));
+  }
+
+  /**
+   * Storage deposit changes of a committed transaction, read from its result.
+   * Accepts the hash as hex (what Adena returns) or base64. Waits up to
+   * `timeoutMs` for the transaction to be committed.
+   */
+  async txDeposits(hash: string, timeoutMs = 20_000): Promise<DepositChange[]> {
+    const b64 = /^[0-9a-fA-F]{64}$/.test(hash) ? b64encode(Uint8Array.from(hash.match(/../g)!.map((h) => parseInt(h, 16)))) : hash;
+    const until = Date.now() + timeoutMs;
+    for (;;) {
+      try {
+        const r = await this.call<{ tx_result: { ResponseBase: { Events?: Record<string, unknown>[] | null } } }>("tx", { hash: b64 });
+        return (r.tx_result.ResponseBase.Events ?? []).map(depositFromJSON).filter((c): c is DepositChange => c !== null);
+      } catch (e) {
+        if (Date.now() > until || !/not find|not found/i.test(String(e))) throw e;
+        await new Promise((ok) => setTimeout(ok, 1000));
+      }
+    }
   }
 
   async render(pkg: string, path = ""): Promise<string> {

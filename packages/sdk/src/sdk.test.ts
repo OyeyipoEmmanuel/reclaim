@@ -3,7 +3,7 @@ import { formatGnot, formatBytes, humanDuration } from "./format.js";
 import { decodeTerms, describeTerms, isFair } from "./terms.js";
 import { decodeDepositEvent, decodeGnoEvent, depositFromJSON, summarize } from "./events.js";
 import { reclaimManyMsg, reclaimAllRun, chunkRealms, reclaimFromMsg } from "./msgs.js";
-import { unquoteEval, evalInts } from "./rpc.js";
+import { ChainRpc, unquoteEval, evalInts } from "./rpc.js";
 import { buildReport, suggestMaxDeposit } from "./simulate.js";
 
 // --- tiny protobuf writer for fixtures
@@ -121,5 +121,35 @@ describe("eval parsing", () => {
   it("unquotes strings and reads ints", () => {
     expect(unquoteEval('("[{\\"realm\\":\\"x\\"}]" string)')).toBe('[{"realm":"x"}]');
     expect(evalInts("(3 int)\n(1200 int64)")).toEqual([3n, 1200n]);
+  });
+});
+
+describe("ChainRpc.txDeposits", () => {
+  it("reads the refund from a committed tx, hex hash in, waits until found", async () => {
+    let calls = 0;
+    const fake = (async (_url: string, init: { body: string }) => {
+      const req = JSON.parse(init.body);
+      expect(req.method).toBe("tx");
+      expect(req.params.hash).toBe("U494ftFVmbhlrRqivM5GFkUHcWiZ3br5OV+IDVrG72A=");
+      calls++;
+      if (calls === 1) return { json: async () => ({ error: { message: "Internal error", data: "Could not find tx result for hash" } }) };
+      return {
+        json: async () => ({
+          result: {
+            tx_result: {
+              ResponseBase: {
+                Events: [
+                  { "@type": "/tm.Event", type: "Reclaimed", attrs: [], pkg_path: "gno.land/r/x/registry" },
+                  { "@type": "/tm.StorageUnlockEvent", bytes_delta: "-5392", fee_refund: "539200ugnot", pkg_path: "gno.land/r/x/fairbook", refund_withheld: false },
+                ],
+              },
+            },
+          },
+        }),
+      };
+    }) as unknown as typeof fetch;
+    const got = await new ChainRpc("http://x", fake).txDeposits("538f787ed15599b865ad1aa2bcce46164507716899ddbaf9395f880d5ac6ef60", 5000);
+    expect(calls).toBe(2);
+    expect(got).toEqual([{ kind: "unlock", realm: "gno.land/r/x/fairbook", bytes: -5392n, ugnot: 539200n, withheld: false }]);
   });
 });

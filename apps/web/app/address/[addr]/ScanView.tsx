@@ -83,7 +83,7 @@ export function ScanView({
   const [liveErr, setLiveErr] = useState("");
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [phase, setPhase] = useState<Phase>("idle");
-  const [returned, setReturned] = useState<{ realm: string; ugnot: number }[]>([]);
+  const [returned, setReturned] = useState<{ realm: string; ugnot: number; exact?: boolean }[]>([]);
   const [flying, setFlying] = useState<string[]>([]);
   const [hashes, setHashes] = useState<string[]>([]);
 
@@ -186,8 +186,25 @@ export function ScanView({
         hs.push(res.hash);
         setPhase("confirming");
       }
+      // What the chain actually refunded, read from the committed transactions.
+      // Falls back to the estimate if the node can't be asked.
+      const rpc = new ChainRpc(RPC_URL);
+      const actual = new Map<string, number>();
+      let exact = true;
+      for (const h of hs) {
+        try {
+          for (const c of await rpc.txDeposits(h)) {
+            if (c.kind === "unlock" && !c.withheld) actual.set(c.realm, (actual.get(c.realm) ?? 0) + Number(c.ugnot));
+          }
+        } catch {
+          exact = false;
+        }
+      }
       const after = await refresh();
-      const done = picked.filter((p) => !after?.[p.realm]);
+      const done = picked
+        .filter((p) => !after?.[p.realm])
+        .map((p) => (exact && actual.has(p.realm) ? { ...p, ugnot: actual.get(p.realm)!, exact: true } : { ...p, exact: false }));
+      const allExact = done.every((d) => d.exact);
       setHashes(hs);
       setReturned((r) => [...r, ...done]);
       setSel(new Set());
@@ -195,7 +212,7 @@ export function ScanView({
       setTimeout(() => setFlying([]), reduce ? 0 : 900);
       setPhase("returned");
       replayLogo();
-      toast(`Returned ~${gnotText(done.reduce((a, d) => a + d.ugnot, 0))} GNOT. Tx ${hs[0]?.slice(0, 10)}…`);
+      toast(`Returned ${allExact ? "" : "~"}${gnotText(done.reduce((a, d) => a + d.ugnot, 0))} GNOT${allExact ? "" : " (estimate)"}. Tx ${hs[0]?.slice(0, 10)}…`);
       router.refresh();
     } catch (e) {
       setPhase("idle");
@@ -204,6 +221,7 @@ export function ScanView({
   }
 
   const returnedTotal = returned.reduce((a, r) => a + r.ugnot, 0);
+  const returnedExact = returned.every((r) => r.exact);
   const empty = !error && allRows.length === 0 && permanent.length === 0 && leaks.length === 0 && live !== null;
 
   const columns: Column<ScanRow>[] = [
@@ -350,13 +368,16 @@ export function ScanView({
               <div>
                 <Eyebrow>Returned</Eyebrow>
                 <h2 className="mt-3 text-h2 text-black">Your GNOT is back.</h2>
-                <p className="mt-4 max-w-read text-lead text-smoke">The realms deleted your records and the chain sent their deposit to you. Your wallet shows the exact amount.</p>
+                <p className="mt-4 max-w-read text-lead text-smoke">
+                  The realms deleted your records and the chain sent their deposit to you.{" "}
+                  {returnedExact ? "Amounts are read from the transaction on the chain." : "Amounts marked ~ are estimates; your wallet shows the exact amount."}
+                </p>
               </div>
               <Receipt
                 title="Reclaim — return receipt"
                 meta={`${shortAddr(address)} · ${hashes.length} ${hashes.length === 1 ? "transaction" : "transactions"}`}
-                rows={returned.map((r) => ({ key: r.realm, label: r.realm.split("/").slice(-2).join("/"), value: `~${gnotText(r.ugnot)}` }))}
-                totals={[{ label: "Returned", value: `~${gnotText(returnedTotal)} GNOT` }]}
+                rows={returned.map((r) => ({ key: r.realm, label: r.realm.split("/").slice(-2).join("/"), value: `${r.exact ? "" : "~"}${gnotText(r.ugnot)}` }))}
+                totals={[{ label: "Returned", value: `${returnedExact ? "" : "~"}${gnotText(returnedTotal)} GNOT` }]}
                 footer={hashes.map((h) => (
                   <span key={h} className="block break-all">
                     tx {h}
@@ -406,7 +427,7 @@ export function ScanView({
           <p className="text-ui text-white" aria-live="polite">
             {phase === "returned" && sel.size === 0 ? (
               <>
-                Returned <Amount ugnot={returnedTotal} approx className="text-white" />
+                Returned <Amount ugnot={returnedTotal} approx={!returnedExact} className="text-white" />
               </>
             ) : (
               <>
