@@ -64,7 +64,12 @@ gnokey add <key-name> --recover   # once: import your wallet's seed phrase
 scripts/deploy.sh <key-name>
 ```
 
-It prints the follow-up calls: `index.Bootstrap` (makes that key the index admin and publisher) and
+Onyx runs in **inert** mode: a new package is parked until one of the chain's package approvers
+(`vm:p:pkg_approvers`) enables it, and you cannot enable your own. The script stops at the first parked package;
+re-run it once that package is live and it carries on from there. Don't resubmit a parked package: that replaces
+it and restarts its approval. Check a package with `vm/qpkgmeta_json` (`live`, `inert` or `absent`).
+
+When everything is live, it prints the follow-up calls: `index.Bootstrap` (makes that key the index admin and publisher) and
 `RegisterWithReclaim` on the fair demos. Call `AddPublisher` on the index for the analyzer's key if it differs.
 Then point the website (`NEXT_PUBLIC_RPC_URL`, `NEXT_PUBLIC_REGISTRY`, `NEXT_PUBLIC_CHAIN_ID`) and the services
 (`RPC_URL`, `REGISTRY_PATH`, `INDEX_PATH`) at the network.
