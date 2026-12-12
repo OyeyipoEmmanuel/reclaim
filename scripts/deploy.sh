@@ -58,6 +58,15 @@ echo "Node $REMOTE is on $CHAIN_ID."
 # Some networks (Onyx) are "inert": a new package is parked until a package
 # approver enables it. Submit every missing package in a round, then stop if
 # any of them isn't live yet; re-run once they are to start the next round.
+# Ask for the key's password once, hidden, and hand it to gnokey on stdin for
+# each package, instead of a prompt per package that typing can run into.
+PW=""
+ask_pw() {
+  [ -n "$PW" ] && return
+  read -rsp "gnokey password for $KEY: " PW; echo
+  [ -n "$PW" ] || { echo "No password given."; exit 1; }
+}
+
 round=0; parked=""
 for items in "${ROUNDS[@]}"; do
   round=$((round + 1)); waiting=""
@@ -70,12 +79,13 @@ for items in "${ROUNDS[@]}"; do
       live) echo "skip   $path (live)"; continue ;;
       inert) echo "parked $path (waiting for a package approver)"; waiting="$waiting $path"; continue ;;
     esac
+    ask_pw
     echo "deploy $path"
-    gnokey maketx addpkg \
+    printf '%s\n' "$PW" | gnokey maketx addpkg \
       -pkgdir "$dir" -pkgpath "$path" \
       -gas-fee "$GAS_FEE" -gas-wanted "$GAS_WANTED" \
       -broadcast -chainid "$CHAIN_ID" -remote "$REMOTE" \
-      ${GNOKEY_FLAGS:-} "$KEY"
+      -insecure-password-stdin ${GNOKEY_FLAGS:-} "$KEY"
     # Wait until it's live or parked, so the next tx signs with the updated sequence.
     for _ in $(seq 1 40); do st="$(status "$path")"; [ "$st" = live ] || [ "$st" = inert ] && break; sleep 3; done
     case "$st" in
