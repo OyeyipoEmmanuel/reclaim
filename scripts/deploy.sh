@@ -7,7 +7,9 @@
 #   REMOTE=https://rpc.onyx.testnets.gno.land:443  CHAIN_ID=onyx-1
 #   (community node if the official one is down: https://gno-onyx-rpc.bonynode.online)
 #   GAS_FEE=1000000ugnot  GAS_WANTED=1000000000
-#   ONLY="p/terms r/registry"   deploy only these, as one round (paths relative to the namespace's reclaim/)
+#   ONLY="p/terms r/registry"   deploy only these, as one round
+#   ALL=1   on inert networks, submit every round without waiting for approval
+#           (approvers must then enable the rounds in order) (paths relative to the namespace's reclaim/)
 #   GNOKEY_FLAGS="-home ~/.config/gno"   extra flags passed to gnokey
 #
 # Run scripts/set-namespace.sh first. Packages that already exist on chain are skipped.
@@ -56,7 +58,7 @@ echo "Node $REMOTE is on $CHAIN_ID."
 # Some networks (Onyx) are "inert": a new package is parked until a package
 # approver enables it. Submit every missing package in a round, then stop if
 # any of them isn't live yet; re-run once they are to start the next round.
-round=0
+round=0; parked=""
 for items in "${ROUNDS[@]}"; do
   round=$((round + 1)); waiting=""
   for item in $items; do
@@ -82,7 +84,8 @@ for items in "${ROUNDS[@]}"; do
       *) echo "$path did not appear on chain; stopping."; exit 1 ;;
     esac
   done
-  if [ -n "$waiting" ]; then
+  [ -n "$waiting" ] && parked="$parked|Round $round:$waiting"
+  if [ -n "$waiting" ] && [ -z "${ALL:-}" ]; then
     echo
     echo "Round $round of ${#ROUNDS[@]} is waiting for approval:"
     for w in $waiting; do echo "  $w"; done
@@ -90,6 +93,16 @@ for items in "${ROUNDS[@]}"; do
     exit 0
   fi
 done
+
+if [ -n "$parked" ]; then
+  echo
+  echo "Submitted. Waiting for a package approver; enable in this order (each round needs the one before):"
+  printf '%s\n' "$parked" | tr '|' '\n' | sed '/^$/d' | while IFS=: read -r r list; do
+    echo "  $r"; for w in $list; do echo "    $w"; done
+  done
+  echo "Re-run this script once they're all live to print the follow-up calls."
+  exit 0
+fi
 
 cat <<EOF
 

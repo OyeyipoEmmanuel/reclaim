@@ -66,7 +66,9 @@ scripts/deploy.sh <key-name>
 
 Onyx runs in **inert** mode: a new package is parked until one of the chain's package approvers
 (`vm:p:pkg_approvers`) enables it, and you cannot enable your own. The script submits packages in 4 rounds (each round only imports earlier
-rounds) and stops after a round that isn't fully live yet; re-run it once that round is live to start the next. Don't resubmit a parked package: that replaces
+rounds) and stops after a round that isn't fully live yet; re-run it once that round is live to start the next. With
+`ALL=1` it submits all four rounds at once without waiting, and prints the order approvers must enable them in.
+Submitting doesn't need the dependencies to be live; enabling does. Don't resubmit a parked package: that replaces
 it and restarts its approval. Check a package with `vm/qpkgmeta_json` (`live`, `inert` or `absent`).
 
 When everything is live, it prints the follow-up calls: `index.Bootstrap` (makes that key the index admin and publisher) and
