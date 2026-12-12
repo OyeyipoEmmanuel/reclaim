@@ -166,7 +166,8 @@ const CSS = `
   font:15px/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif;color:#0b0b0b;-webkit-font-smoothing:antialiased}
 .box{width:min(640px,100%);max-height:calc(100vh - 32px);overflow:auto;background:#fff;border:2px solid #0b0b0b;border-radius:4px;box-shadow:8px 8px 0 #4c4c4a}
 .head{display:flex;align-items:center;gap:10px;padding:14px 20px;background:#0b0b0b;color:#fff}
-.head b{font-size:16px;font-weight:800;letter-spacing:-.01em}
+.head b{font-size:18px;font-weight:800;letter-spacing:-.03em}
+.head i{font-style:normal;font-size:15px;font-weight:400;color:#c6c6c2;padding-left:10px;border-left:1px solid #4c4c4a}
 .head span{margin-left:auto;font:11px/1 ui-monospace,"SF Mono",Menlo,Consolas,monospace;text-transform:uppercase;letter-spacing:.08em;color:#c6c6c2}
 .body{padding:20px}
 .mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
@@ -224,8 +225,8 @@ function show({ rep, note }: { rep?: SimulationReport; note?: string }): Promise
     root.innerHTML = `<style>${CSS}</style>
       <div class="bg" role="dialog" aria-modal="true" aria-labelledby="dg-t">
         <div class="box">
-          <div class="head">${MARK}<b id="dg-t">Deposit Guard</b><span>Before you sign</span></div>
-          <div class="body">${body}<p class="foot">From a dry run of this transaction on the chain as it is now. Nothing has been signed.</p></div>
+          <div class="head" id="dg-t" aria-label="Reclaim Deposit Guard">${MARK}<b>reclaim</b><i>Deposit Guard</i><span>Before you sign</span></div>
+          <div class="body">${body}<p class="foot">From a dry run of this transaction on the chain as it is now. Nothing has been signed. Deposit Guard is part of Reclaim, which helps you find, protect and get back your gno.land storage deposits.</p></div>
           <div class="row"><button class="no" type="button">Cancel</button><button class="go" type="button">Continue to wallet</button></div>
         </div>
       </div>`;

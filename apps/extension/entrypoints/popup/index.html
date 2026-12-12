@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Deposit Guard</title>
+    <title>Reclaim Deposit Guard</title>
     <style>
       * { box-sizing: border-box; }
       body {
@@ -12,7 +12,9 @@
       .mono, textarea, code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
       .label { font: 11px/1.2 ui-monospace, "SF Mono", Menlo, Consolas, monospace; text-transform: uppercase; letter-spacing: .08em; color: #4c4c4a; }
       header { display: flex; align-items: center; gap: 10px; padding: 14px 16px; background: #0b0b0b; color: #fff; }
-      header b { font-size: 16px; font-weight: 800; letter-spacing: -.01em; }
+      header b { font-size: 18px; font-weight: 800; letter-spacing: -.03em; }
+      header i { font-style: normal; font-size: 15px; color: #c6c6c2; padding-left: 10px; border-left: 1px solid #4c4c4a; }
+      footer { padding: 12px 16px; border-top: 1px solid #c6c6c2; font-size: 12px; color: #4c4c4a; }
       main { padding: 16px; }
       p { margin: 0 0 14px; color: #4c4c4a; }
       .toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 2px solid #0b0b0b; border-bottom: 1px solid #c6c6c2; font-weight: 700; cursor: pointer; }
@@ -33,7 +35,7 @@
   <body>
     <header>
       <svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><path d="M17 5H5v22h22V15" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"/><rect x="20" y="3" width="9" height="9" fill="currentColor"/></svg>
-      <b>Deposit Guard</b>
+      <b>reclaim</b><i>Deposit Guard</i>
     </header>
     <main>
       <p>Before your wallet asks you to sign, see every GNOT deposit the transaction would lock, including in apps you didn't call.</p>
@@ -43,6 +45,7 @@
       <small>Dry runs go to these nodes. Your address and public key are sent with each dry run; nothing else.</small>
       <div class="row"><button id="save" type="button">Save</button> <span id="status" role="status"></span></div>
     </main>
+    <footer>Part of <b>Reclaim</b>: find, protect and get back your gno.land storage deposits.</footer>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>
