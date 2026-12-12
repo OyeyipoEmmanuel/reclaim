@@ -1,0 +1,60 @@
+name: release-extension
+# Builds the Deposit Guard extension and attaches the zip to a GitHub Release.
+# Push a tag like `extension-v0.1.0` to publish. Running it by hand only
+# uploads the zip as a workflow artifact.
+on:
+  push:
+    tags: ["extension-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install
+      - run: pnpm --filter @reclaim/sdk build
+      - run: pnpm --filter @reclaim/extension typecheck
+      - run: pnpm --filter @reclaim/extension zip
+      - id: zip
+        run: echo "path=$(ls apps/extension/.output/*-chrome.zip)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deposit-guard-chrome
+          path: ${{ steps.zip.outputs.path }}
+      - if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          ZIP: ${{ steps.zip.outputs.path }}
+        run: |
+          cat > notes.md <<'EOF'
+          Reclaim Deposit Guard for Chrome (and other Chromium browsers).
+
+          Before your wallet asks you to sign a gno.land transaction, it shows every
+          GNOT deposit the transaction would lock, and warns you about apps you did
+          not call.
+
+          **Install**
+          1. Download the zip below and unzip it.
+          2. Open `chrome://extensions` and turn on **Developer mode** (top right).
+          3. Click **Load unpacked** and pick the unzipped folder.
+          4. Click the Deposit Guard icon and add your chain's node under
+             "Chain nodes" as `chainid=https://rpc-address` (a local gnodev chain
+             `dev` at `http://localhost:26657` is set up already).
+
+          **Try it**: on any gno.land site, use Adena to sign a call. The Deposit
+          Guard box appears before Adena's window. Nothing is signed or sent by
+          the extension; it only runs a dry run of the transaction.
+          EOF
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ZIP" --clobber
+          else
+            gh release create "$TAG" "$ZIP" --title "Deposit Guard ${TAG#extension-}" --notes-file notes.md
+          fi
