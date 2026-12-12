@@ -7,7 +7,7 @@
 #   REMOTE=https://rpc.onyx.testnets.gno.land:443  CHAIN_ID=onyx-1
 #   (community node if the official one is down: https://gno-onyx-rpc.bonynode.online)
 #   GAS_FEE=1000000ugnot  GAS_WANTED=1000000000
-#   ONLY="p/terms r/registry"   deploy only these (paths relative to the namespace's reclaim/)
+#   ONLY="p/terms r/registry"   deploy only these, as one round (paths relative to the namespace's reclaim/)
 #   GNOKEY_FLAGS="-home ~/.config/gno"   extra flags passed to gnokey
 #
 # Run scripts/set-namespace.sh first. Packages that already exist on chain are skipped.
@@ -24,9 +24,15 @@ if [ "$NS" = "reclaim" ] || [ ! -d "$ROOT/realms/p/$NS/reclaim" ]; then
   echo "Run scripts/set-namespace.sh <your-namespace> first."; exit 1
 fi
 
-# Order matters: each entry only imports entries above it.
-ORDER="p/terms p/size p/owned r/registry r/index r/demo/unfairbook r/demo/fairbook r/demo/expiringboard r/demo/drain r/home"
-[ -n "${ONLY:-}" ] && ORDER="$ONLY"
+# Rounds: each package only imports packages from earlier rounds, so a whole
+# round can be submitted (and approved) at once.
+ROUNDS=(
+  "p/terms p/size"
+  "p/owned r/registry"
+  "r/index r/demo/unfairbook r/demo/fairbook r/demo/expiringboard"
+  "r/demo/drain r/home"
+)
+[ -n "${ONLY:-}" ] && ROUNDS=("$ONLY")
 
 status() { # live | inert (parked, waiting for an approver) | absent
   local data; data="$(printf '%s' "$1" | base64 | tr -d '\n')"
@@ -48,30 +54,41 @@ echo "Node $REMOTE is on $CHAIN_ID."
 [ -n "$(status gno.land/p/nt/avl/v0)" ] || { echo "$REMOTE can't report package status (vm/qpkgmeta_json)."; exit 1; }
 
 # Some networks (Onyx) are "inert": a new package is parked until a package
-# approver enables it. Each package here imports the ones before it, so stop
-# at the first one that isn't live yet and re-run once it is.
-for item in $ORDER; do
-  kind="${item%%/*}"; rest="${item#*/}"
-  dir="$ROOT/realms/$kind/$NS/reclaim/$rest"
-  path="gno.land/$kind/$NS/reclaim/$rest"
-  st="$(status "$path")"
-  case "$st" in
-    live) echo "skip   $path (live)"; continue ;;
-    inert) echo "wait   $path is parked, waiting for a package approver. Re-run this script once it's live."; exit 0 ;;
-  esac
-  echo "deploy $path"
-  gnokey maketx addpkg \
-    -pkgdir "$dir" -pkgpath "$path" \
-    -gas-fee "$GAS_FEE" -gas-wanted "$GAS_WANTED" \
-    -broadcast -chainid "$CHAIN_ID" -remote "$REMOTE" \
-    ${GNOKEY_FLAGS:-} "$KEY"
-  # Wait until it's live (or parked), so the next tx signs with the updated sequence.
-  for _ in $(seq 1 60); do st="$(status "$path")"; [ "$st" = live ] && break; sleep 3; done
-  case "$st" in
-    live) sleep 3 ;;
-    inert) echo "wait   $path is parked, waiting for a package approver. Re-run this script once it's live."; exit 0 ;;
-    *) echo "$path did not appear on chain; stopping."; exit 1 ;;
-  esac
+# approver enables it. Submit every missing package in a round, then stop if
+# any of them isn't live yet; re-run once they are to start the next round.
+round=0
+for items in "${ROUNDS[@]}"; do
+  round=$((round + 1)); waiting=""
+  for item in $items; do
+    kind="${item%%/*}"; rest="${item#*/}"
+    dir="$ROOT/realms/$kind/$NS/reclaim/$rest"
+    path="gno.land/$kind/$NS/reclaim/$rest"
+    st="$(status "$path")"
+    case "$st" in
+      live) echo "skip   $path (live)"; continue ;;
+      inert) echo "parked $path (waiting for a package approver)"; waiting="$waiting $path"; continue ;;
+    esac
+    echo "deploy $path"
+    gnokey maketx addpkg \
+      -pkgdir "$dir" -pkgpath "$path" \
+      -gas-fee "$GAS_FEE" -gas-wanted "$GAS_WANTED" \
+      -broadcast -chainid "$CHAIN_ID" -remote "$REMOTE" \
+      ${GNOKEY_FLAGS:-} "$KEY"
+    # Wait until it's live or parked, so the next tx signs with the updated sequence.
+    for _ in $(seq 1 40); do st="$(status "$path")"; [ "$st" = live ] || [ "$st" = inert ] && break; sleep 3; done
+    case "$st" in
+      live) sleep 3 ;;
+      inert) echo "parked $path (waiting for a package approver)"; waiting="$waiting $path"; sleep 3 ;;
+      *) echo "$path did not appear on chain; stopping."; exit 1 ;;
+    esac
+  done
+  if [ -n "$waiting" ]; then
+    echo
+    echo "Round $round of ${#ROUNDS[@]} is waiting for approval:"
+    for w in $waiting; do echo "  $w"; done
+    echo "Re-run this script once they're live to start the next round."
+    exit 0
+  fi
 done
 
 cat <<EOF
