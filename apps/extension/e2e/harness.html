@@ -2,12 +2,13 @@
 <html lang="en"><head><meta charset="utf-8"><title>Deposit Guard harness</title></head>
 <body>
 <h1>Deposit Guard harness</h1>
-<p>A stand-in for Adena (gnodev's public test1 key). Click to send drain.Greet through the guard.</p>
+<p>Sends drain.Greet through the guard, signed by the account your wallet is on. Without Adena, a stand-in wallet (gnodev's public test1 key) is used.</p>
 <button id="send">Call drain.Greet</button>
+<button id="post">Post on fairbook</button>
 <pre id="out"></pre>
 <script>
-  // Stand-in wallet, defined before the guard loads (like an already-injected Adena).
-  window.adena = {
+  // Stand-in wallet (gnodev's public test1 key), used only when no real Adena is installed.
+  if (!window.adena) window.adena = {
     async GetAccount() { return { status: "success", data: { address: "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5", chainId: "dev", publicKey: { "@type": "/tm.PubKeySecp256k1", value: "A+FhNtsXHjLfSJk1lB8FbiL4mGPjc50Kt81J7EKDnJ2y" } } }; },
     async DoContract(req) { document.getElementById("out").textContent = "WALLET RECEIVED: " + JSON.stringify(req.messages[0].value.func); return { status: "success", data: { hash: "stub" } }; },
   };
@@ -16,9 +17,17 @@
 <script>
   // Settings normally come from the isolated-world bridge.
   window.postMessage({ source: "reclaim-deposit-guard", type: "settings", settings: { enabled: true, rpc: { dev: "http://localhost:26657" } } }, "*");
-  document.getElementById("send").onclick = async () => {
-    const r = await window.adena.DoContract({ messages: [{ type: "/vm.m_call", value: { caller: "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5", send: "", pkg_path: "gno.land/r/nym-deleo123/reclaim/demo/drain", func: "Greet", args: ["alice"] } }], gasFee: 1000000, gasWanted: 50000000 });
-    if (r.status !== "success") document.getElementById("out").textContent = "RESULT: " + r.message;
+  const call = (pkg, func, args) => async () => {
+    const out = document.getElementById("out");
+    if (window.adena.AddEstablish) await window.adena.AddEstablish("Deposit Guard harness");
+    const acc = await window.adena.GetAccount();
+    if (acc.status !== "success") { out.textContent = "WALLET: " + acc.message; return; }
+    out.textContent = "Signing as " + acc.data.address + " on " + acc.data.chainId + "…";
+    const r = await window.adena.DoContract({ messages: [{ type: "/vm.m_call", value: { caller: acc.data.address, send: "", pkg_path: "gno.land/r/nym-deleo123/reclaim/demo/" + pkg, func, args } }], gasFee: 1000000, gasWanted: 50000000 });
+    if (r.status === "success") { if (r.data?.hash !== "stub") out.textContent = "SENT: " + r.data.hash; }
+    else out.textContent = "RESULT: " + r.message;
   };
+  document.getElementById("send").onclick = call("drain", "Greet", ["alice"]);
+  document.getElementById("post").onclick = call("fairbook", "AddPost", ["Hello from the Deposit Guard test page"]);
 </script>
 </body></html>

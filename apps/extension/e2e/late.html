@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Deposit Guard: late wallet</title></head>
+<body>
+<h1>Late, locked wallet</h1>
+<p>The guard loads first. The stand-in wallet then attaches with Object.defineProperty, frozen and read-only, the way some wallets do.</p>
+<button id="send">Call drain.Greet</button>
+<pre id="out"></pre>
+<script src="/guard.js"></script>
+<script>
+  window.postMessage({ source: "reclaim-deposit-guard", type: "settings", settings: { enabled: true, rpc: { dev: "http://localhost:26657" } } }, "*");
+  setTimeout(() => {
+    const w = Object.freeze({
+      async GetAccount() { return { status: "success", data: { address: "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5", chainId: "dev", publicKey: { "@type": "/tm.PubKeySecp256k1", value: "A+FhNtsXHjLfSJk1lB8FbiL4mGPjc50Kt81J7EKDnJ2y" } } }; },
+      async DoContract(req) { document.getElementById("out").textContent = "WALLET RECEIVED: " + JSON.stringify(req.messages[0].value.func); return { status: "success", data: { hash: "stub" } }; },
+    });
+    Object.defineProperty(window, "adena", { value: w, writable: false, configurable: true });
+  }, 200);
+  document.getElementById("send").onclick = async () => {
+    const r = await window.adena.DoContract({ messages: [{ type: "/vm.m_call", value: { caller: "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5", send: "", pkg_path: "gno.land/r/nym-deleo123/reclaim/demo/drain", func: "Greet", args: ["alice"] } }], gasFee: 1000000, gasWanted: 50000000 });
+    if (r.status !== "success") document.getElementById("out").textContent = "RESULT: " + r.message;
+  };
+</script>
+</body></html>

@@ -1,15 +1,48 @@
 <!doctype html>
 <html lang="en">
-  <head><meta charset="utf-8" /><title>Deposit Guard</title>
-    <style>body{font:14px system-ui,sans-serif;width:320px;margin:12px}label{display:block;margin:8px 0 4px}input[type=text]{width:100%;box-sizing:border-box;padding:6px}textarea{width:100%;box-sizing:border-box;height:90px;font:12px monospace}button{margin-top:10px;padding:6px 12px}small{color:#666}</style>
+  <head>
+    <meta charset="utf-8" />
+    <title>Deposit Guard</title>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        width: 340px; margin: 0; background: #fff; color: #0b0b0b;
+        font: 14px/1.5 "Helvetica Neue", Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased;
+      }
+      .mono, textarea, code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+      .label { font: 11px/1.2 ui-monospace, "SF Mono", Menlo, Consolas, monospace; text-transform: uppercase; letter-spacing: .08em; color: #4c4c4a; }
+      header { display: flex; align-items: center; gap: 10px; padding: 14px 16px; background: #0b0b0b; color: #fff; }
+      header b { font-size: 16px; font-weight: 800; letter-spacing: -.01em; }
+      main { padding: 16px; }
+      p { margin: 0 0 14px; color: #4c4c4a; }
+      .toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 2px solid #0b0b0b; border-bottom: 1px solid #c6c6c2; font-weight: 700; cursor: pointer; }
+      .toggle input { appearance: none; width: 20px; height: 20px; margin: 0; border: 2px solid #0b0b0b; border-radius: 2px; display: grid; place-items: center; cursor: pointer; }
+      .toggle input:checked { background: #0b0b0b; }
+      .toggle input:checked::after { content: ""; width: 8px; height: 4px; border: 2px solid #fff; border-top: 0; border-right: 0; transform: translateY(-1px) rotate(-45deg); }
+      label[for="rpc"] { display: block; margin: 16px 0 6px; }
+      textarea { width: 100%; height: 96px; padding: 8px; font-size: 12px; border: 2px solid #0b0b0b; border-radius: 4px; resize: vertical; color: #0b0b0b; }
+      small { display: block; margin-top: 8px; font-size: 12px; color: #4c4c4a; }
+      .row { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+      button { font: 700 14px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; padding: 11px 18px; border: 2px solid #0b0b0b; border-radius: 4px; background: #0b0b0b; color: #fff; cursor: pointer; transition: background-color .15s, color .15s; }
+      button:hover { background: #fff; color: #0b0b0b; }
+      :focus-visible { outline: 2px solid #0b0b0b; outline-offset: 3px; }
+      #status { font-size: 12px; color: #4c4c4a; }
+      @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+    </style>
   </head>
   <body>
-    <h3 style="margin:0 0 8px">Deposit Guard</h3>
-    <label><input type="checkbox" id="enabled" /> Check transactions before signing</label>
-    <label for="rpc">RPC per chain id (one per line: <code>chainid=url</code>)</label>
-    <textarea id="rpc"></textarea>
-    <small>Dry runs go to these nodes. Your address and public key are sent with each dry run; nothing else.</small><br />
-    <button id="save">Save</button> <span id="status"></span>
+    <header>
+      <svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><path d="M17 5H5v22h22V15" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"/><rect x="20" y="3" width="9" height="9" fill="currentColor"/></svg>
+      <b>Deposit Guard</b>
+    </header>
+    <main>
+      <p>Before your wallet asks you to sign, see every GNOT deposit the transaction would lock, including in apps you didn't call.</p>
+      <label class="toggle">Check transactions before signing <input type="checkbox" id="enabled" /></label>
+      <label for="rpc" class="label">Chain nodes · one per line: chainid=url</label>
+      <textarea id="rpc" spellcheck="false"></textarea>
+      <small>Dry runs go to these nodes. Your address and public key are sent with each dry run; nothing else.</small>
+      <div class="row"><button id="save" type="button">Save</button> <span id="status" role="status"></span></div>
+    </main>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>
