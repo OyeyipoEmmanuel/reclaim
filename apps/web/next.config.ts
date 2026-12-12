@@ -3,6 +3,12 @@ import type { NextConfig } from "next";
 const config: NextConfig = {
   transpilePackages: ["@reclaim/ui", "@reclaim/sdk"],
   output: "standalone",
+  async redirects() {
+    return [
+      { source: "/leaderboard", destination: "/realms", permanent: true },
+      { source: "/dev", destination: "/developers", permanent: true },
+    ];
+  },
   async headers() {
     return [
       {

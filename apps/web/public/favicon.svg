@@ -1,0 +1,10 @@
+<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    .m { color: #0b0b0b; }
+    @media (prefers-color-scheme: dark) { .m { color: #ffffff; } }
+  </style>
+  <g class="m">
+    <path d="M17 5H5v22h22V15" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"/>
+    <rect x="20" y="3" width="9" height="9" fill="currentColor"/>
+  </g>
+</svg>

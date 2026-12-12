@@ -1,0 +1,4 @@
+@import "tailwindcss";
+@config "../tailwind.config.mts";
+@source "../../../packages/ui/src";
+@import "@reclaim/ui/styles.css";
