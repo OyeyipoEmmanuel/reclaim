@@ -90,6 +90,15 @@ func (ix *Indexer) step(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	// The tx-indexer trails the node. Only read blocks it has stored, or a
+	// lagging block reads as empty and is checkpointed past for good.
+	stored, err := ix.txi.LatestHeight(ctx)
+	if err != nil {
+		return false, err
+	}
+	if stored < head {
+		head = stored
+	}
 	if done >= head {
 		return true, nil
 	}

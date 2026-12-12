@@ -129,6 +129,35 @@ func (t *TxIndexer) Range(ctx context.Context, from, to int64) ([]Tx, error) {
 	return out, nil
 }
 
+// LatestHeight is the newest block the tx-indexer has fully stored. Reading
+// past it returns an empty range that looks like "no transactions", so the
+// indexer must never checkpoint beyond this height.
+func (t *TxIndexer) LatestHeight(ctx context.Context) (int64, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, t.URL, bytes.NewReader([]byte(`{"query":"{ latestBlockHeight }"}`)))
+	if err != nil {
+		return 0, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	res, err := t.HTTP.Do(req)
+	if err != nil {
+		return 0, err
+	}
+	defer res.Body.Close()
+	var r struct {
+		Data struct {
+			LatestBlockHeight int64 `json:"latestBlockHeight"`
+		} `json:"data"`
+		Errors []struct{ Message string } `json:"errors"`
+	}
+	if err := json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(&r); err != nil {
+		return 0, fmt.Errorf("tx-indexer: %w", err)
+	}
+	if len(r.Errors) > 0 {
+		return 0, fmt.Errorf("tx-indexer: %s", r.Errors[0].Message)
+	}
+	return r.Data.LatestBlockHeight, nil
+}
+
 // ParseTxIndexerJSON decodes a saved tx-indexer response (used by golden tests).
 func ParseTxIndexerJSON(raw []byte) ([]Tx, error) {
 	var r struct {

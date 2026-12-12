@@ -1,6 +1,9 @@
 package chain
 
 import (
+	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"testing"
 )
@@ -93,5 +96,16 @@ func TestLiveTxIndexerFixture(t *testing.T) {
 	}
 	if locks != 4 { // registration locks in registry + fairbook; each post locks in fairbook
 		t.Fatalf("want 4 deposit locks, got %d", locks)
+	}
+}
+
+func TestLatestHeight(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"data":{"latestBlockHeight":22}}`))
+	}))
+	defer srv.Close()
+	h, err := NewTxIndexer(srv.URL).LatestHeight(context.Background())
+	if err != nil || h != 22 {
+		t.Fatalf("got %d, %v; want 22", h, err)
 	}
 }
