@@ -46,8 +46,8 @@ pnpm --filter @reclaim/web test:e2e           # website (needs the local stack)
 ## Deploying the realms
 
 Package paths must sit under a **namespace you control**: your own address (`gno.land/r/g1youraddress/...`) or a
-registered username. On Onyx, usernames are registered at
-[`r/sys/namereg/v0`](https://onyx.testnets.gno.land/r/sys/namereg/v0) and look like `nym-` + 5–13 letters + 3 digits.
+registered username. Usernames are registered per network at `r/sys/namereg/v0` and look like `nym-` + 5–13 letters
++ 3 digits; the deploy script registers yours on the target network if it isn't yet (free on mainnet, just the fee).
 
 This repository is set to `nym-deleo123`. To use another namespace:
 
@@ -56,25 +56,30 @@ scripts/set-namespace.sh <your-username-or-g1-address>
 ```
 
 It rewrites every import, test, path constant, the SDK and web defaults, Docker and CI, and moves
-`realms/{p,r}/<old>/reclaim` to the new namespace. Then deploy everything in dependency order (defaults target
-Onyx; packages already on chain are skipped, so it is safe to re-run):
+`realms/{p,r}/<old>/reclaim` to the new namespace. Then deploy (defaults target **mainnet**, `gnoland-1`; packages
+already on chain are skipped, so it is safe to re-run):
 
 ```sh
 gnokey add <key-name> --recover   # once: import your wallet's seed phrase
 scripts/deploy.sh <key-name>
 ```
 
-Onyx runs in **inert** mode: a new package is parked until one of the chain's package approvers
-(`vm:p:pkg_approvers`) enables it, and you cannot enable your own. The script submits packages in 4 rounds (each round only imports earlier
-rounds) and stops after a round that isn't fully live yet; re-run it once that round is live to start the next. With
-`ALL=1` it submits all four rounds at once without waiting, and prints the order approvers must enable them in.
-Submitting doesn't need the dependencies to be live; enabling does. Don't resubmit a parked package: that replaces
-it and restarts its approval. Check a package with `vm/qpkgmeta_json` (`live`, `inert` or `absent`).
+For the Onyx testnet: `REMOTE=https://gno-onyx-rpc.bonynode.online:443 CHAIN_ID=onyx-1 scripts/deploy.sh <key-name>`.
 
-When everything is live, it prints the follow-up calls: `index.Bootstrap` (makes that key the index admin and publisher) and
-`RegisterWithReclaim` on the fair demos. Call `AddPublisher` on the index for the analyzer's key if it differs.
-Then point the website (`NEXT_PUBLIC_RPC_URL`, `NEXT_PUBLIC_REGISTRY`, `NEXT_PUBLIC_CHAIN_ID`) and the services
-(`RPC_URL`, `REGISTRY_PATH`, `INDEX_PATH`) at the network.
+It asks for the key's password once. Mainnet and Onyx run in **inert** mode: a new package is parked until a package
+approver (`vm:p:pkg_approvers`) enables it, and you cannot enable your own. The script submits packages in 4 rounds
+(each round only imports earlier rounds). On mainnet the approver is automatic, so the script waits up to 15 minutes
+(`WAIT_LIVE`) for each round to go live before the next; elsewhere it stops after a round that isn't live yet, and
+you re-run it later. With `ALL=1` it submits all four rounds without waiting. Don't resubmit a parked package: that
+replaces it and restarts its approval. Check a package with `vm/qpkgmeta_json` (`live`, `inert` or `absent`).
+
+The storage deposit is taken when a package is **enabled**, not when it's submitted, so keep the GNOT in the wallet
+until everything is live.
+
+When everything is live, the script finishes the setup itself: `index.Bootstrap` (makes that key the index admin and
+publisher) and `RegisterWithReclaim` on the fair demos, each skipped if already done. Call `AddPublisher` on the index
+for the analyzer's key if it differs. Then point the website (`NEXT_PUBLIC_RPC_URL`, `NEXT_PUBLIC_REGISTRY`,
+`NEXT_PUBLIC_CHAIN_ID`) and the services (`RPC_URL`, `REGISTRY_PATH`, `INDEX_PATH`) at the network.
 
 On a local gnodev at 100 ugnot per byte, the ten packages locked about 12.9 GNOT of storage deposit, plus the gas fee
-per transaction (`GAS_FEE`, default 1 GNOT each).
+per transaction (`GAS_FEE`, default 0.15 GNOT each).
