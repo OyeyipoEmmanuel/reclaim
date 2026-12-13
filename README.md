@@ -1,136 +1,183 @@
-# Reclaim
+<p align="center">
+  <img src="apps/web/public/favicon.svg" width="64" alt="Reclaim logo" />
+</p>
 
-**Your storage deposit is yours.** Reclaim shows where your gno.land storage deposits are, flags realms that hand
-them to someone else, and gets them back in one transaction.
+<h1 align="center">Reclaim</h1>
 
-On gno.land every byte you write locks a deposit. When those bytes are freed, the refund goes to **whoever signs
-the transaction that frees them**, not to whoever paid. So:
+<p align="center"><b>Your storage deposit is yours.</b><br />
+Find the GNOT you have locked in gno.land apps, see it coming before you sign, and get it back.</p>
 
-- a moderator who deletes your post collects your deposit;
-- a realm with no delete function keeps your deposit locked forever;
-- a call to one realm can lock deposits in other realms you never called.
+<p align="center">
+  <a href="https://reclaim-pearl.vercel.app"><b>Website</b></a> ·
+  <a href="https://github.com/OyeyipoEmmanuel/reclaim/releases/latest"><b>Browser extension</b></a> ·
+  <a href="https://gno.land/r/nym-deleo123/reclaim/home"><b>On gno.land</b></a> ·
+  <a href="docs/demo-script.md"><b>Demo</b></a>
+</p>
 
-None of this shows up in a wallet. Reclaim makes it visible and fixes what can be fixed without a chain change.
+---
 
-## The story in four steps
+## What is this?
 
-The integration test replays all four steps on a real gnoland node ([`reclaim_refunds.txtar`](realms/testdata/reclaim_refunds.txtar)).
+On [gno.land](https://gno.land), apps run on the blockchain. Every time an app stores something for you (a name you
+register, a post you write, a vote, a listing), it **locks some of your GNOT** to pay for the space. This is called
+a **storage deposit**. You're meant to get it back when that data is deleted.
 
-1. **Alice posts on an unfair board and a moderator deletes it.** The moderator's transaction carries the refund
-   for Alice's bytes. That is refund capture, and on most realms today it is the default.
-2. **On a fair board the moderator can only hide.** Their attempt to delete is refused (`only the record's
-   owner`). When Alice deletes her own post, the refund goes to Alice.
-3. **Alice reclaims everything in one transaction.** Realms registered with the Reclaim registry let her free all
-   her records at once. She signs, so she gets the refund.
-4. **A call to one realm locks deposits in another.** `drain.Greet` locks 2.1073 GNOT in `drain` and 0.2604 GNOT
-   in `unfairbook`, which Alice never called. Deposit Guard shows both before she signs.
+The catch: the refund goes to **whoever deletes the data**, not to the person who paid for it.
 
-## What's in the box
+> **Example.** Alice writes a post on a message board. About 0.26 GNOT of hers is locked to store it. A moderator
+> deletes the post, and the moderator gets Alice's 0.26 GNOT. Alice gets nothing, and her wallet never tells her.
 
-| | What it does |
+It gets worse:
+
+- An app with **no delete button** keeps your deposit locked forever.
+- Calling one app can quietly **lock your GNOT in other apps** you never touched.
+
+**Reclaim makes all of this visible, and gets your GNOT back where it can.**
+
+## What Reclaim does
+
+| | |
 |---|---|
-| **Scan** (website, API, CLI) | Per address: deposits per realm, what you can reclaim now, refunds someone else collected. |
-| **Reclaim** (`r/…/reclaim/registry`) | Free your own records in every registered realm in one transaction. |
-| **Deposit Guard** (browser extension and web page) | Dry-runs a call before your wallet asks you to sign and lists every deposit it would lock, flagging realms you did not call. |
-| **Fairness index** (analyzer and `r/…/reclaim/index`) | Grades realms A–F from their source, declared terms and observed refunds. Published on chain; authors can reply. |
-| **Developer kit** | `p/…/reclaim/owned` (only owners free their bytes; moderators hide), `p/…/reclaim/terms`, `reclaim lint` with a GitHub Action, React widgets. |
+| 🔍 **Scan** | Paste any address and see, app by app, how much GNOT is locked, how much you can get back right now, and any refunds someone else collected. |
+| ↩️ **Reclaim** | Apps that join the Reclaim registry let you delete your own data in all of them with **one click**. You sign, so the refund comes to you. |
+| 🛡️ **Guard** | Before your wallet asks you to sign, Reclaim tries the transaction for free and shows every deposit it would lock, and warns you about apps you didn't call. Works on any gno.land site with the **Deposit Guard** browser extension, or on the website's Guard page. |
+| 🅰️ **Grades** | Every app gets a fairness grade from A to F, from its code, its stated storage rules and the refunds seen on the chain. Grades are published on the chain, and app authors can reply. |
+| 🧰 **For developers** | One line makes an app's storage fair by default, plus a linter for GitHub and ready-made React widgets. |
 
-Every number Reclaim shows says where it came from: **read from the chain**, **from on-chain deposit events**, an
-**estimate**, a **dry run**, or **inferred** with a confidence.
+Every number Reclaim shows says where it comes from: **read from the chain**, **added up from on-chain events**, a
+**free trial run**, or an **estimate**.
 
-## Numbers you can check
+## Try it
 
-- **5 refund scenarios on a real gnoland node, all passing** (`scripts/run-integration.sh`). Plus 37 Gno, 18 Go
-  and 14 SDK test functions, which CI runs on every push, and 4 browser tests run against the local stack.
-- **A reclaim of 3,362 bytes refunded 336,200 ugnot to the signer** on the integration node (100 ugnot per byte).
-  Deposits and refunds shown by Reclaim are summed from chain events; byte counts per record are estimates,
-  within 1.3% of the measured storage change for a fairbook post.
-- **A fair post costs 31% more storage than an unfair one**: 3,429 bytes versus 2,622, the price of an owner index.
-  Measured, not estimated ([`docs/mechanics.md`](docs/mechanics.md)).
-- **0 imports of `chain/banker` or `unsafe`** in the on-chain code, so nothing is held for manual review on Onyx.
+**On the website** (nothing to install):
+
+1. Open **https://reclaim-pearl.vercel.app**.
+2. Paste a gno.land address (`g1…`) and press **Scan**, or connect your Adena wallet.
+3. If anything is reclaimable, tick it and press **Reclaim**. Approve in Adena.
+4. To check a transaction before signing it, use the **Guard** page.
+
+**Deposit Guard extension** (Chrome, Edge, Brave):
+
+1. Download the zip from the [latest release](https://github.com/OyeyipoEmmanuel/reclaim/releases/latest) and unzip it.
+2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the folder.
+3. Use any gno.land site as normal. When it asks Adena to sign, the Deposit Guard box appears first.
 
 ## How it works
 
-- **Deposits come from chain events.** A tx-indexer feeds the Reclaim indexer, which stores every storage lock and
-  refund per address and realm in PostgreSQL. Locked amounts are exact for your own transactions.
-- **"Reclaimable now" is read live from the chain.** The website asks each registered realm how many of your records
-  it holds, then sends one `ReclaimMany` call (in chunks of 20 realms) for you to sign.
-- **Dry runs need only your public key.** Deposit Guard simulates a call on the node before your wallet signs and
-  lists every realm whose storage would grow. Realms you did not call are flagged.
-- **Fair realms record owners.** `p/…/reclaim/owned` stores who wrote each record. Only that owner can free it;
-  moderators can hide it. This is also what makes "someone else collected your refund" exact.
-- **Grades come from source code.** The analyzer reads each realm's source for refund capture, data that can never
-  be deleted and unbounded growth, adds declared terms and observed refunds, and publishes grades on chain.
+```
+gno.land chain ──► tx-indexer ──► Reclaim indexer ──► PostgreSQL ──► Reclaim API ──► website
+      ▲                                                                   ▲
+      │                                                     analyzer (grades apps)
+      └── your wallet signs Reclaim and Guard actions directly on the chain
+```
 
-## Honest limitations
+- **Locked amounts come from the chain's own records.** Every time GNOT is locked or refunded, the chain records it.
+  Reclaim collects those records for every address and app.
+- **"Reclaimable now" is read live from the chain**, by asking each registered app how much of your data it holds.
+  One click sends a single transaction that frees all of it; you sign it, so the refund is yours.
+- **Guard needs only your public key.** It runs your transaction as a free trial on the chain before you sign and
+  lists every app whose storage would grow.
+- **Fair apps remember who owns each record.** Only the owner can delete it; moderators can hide it but not take the
+  refund.
 
-- **Refunds still go to the signer at the protocol level.** Reclaim works around it; fixing it needs a consensus
-  change. Proposals are in [`docs/governance.md`](docs/governance.md).
-- **"Whose bytes were freed" is exact only for realms that record owners.** For other realms Reclaim shows per-realm
-  leakage (addresses that received more refunds than they paid), which is exact from events. Per-object attribution
-  needs a replay node; the design is in [`docs/attribution.md`](docs/attribution.md), not built.
-- **Scripts and package uploads cannot be dry-run without a real signature** (gno.land requires it). Deposit Guard
-  says so instead of guessing.
-- **A registered realm decides what a reclaim frees.** The registry checks the caller is a user and passes their
-  address; realms built on `p/…/reclaim/owned` can only free that user's records.
-- **The price per byte is a chain parameter.** It was 100 ugnot on the integration node and 50 or 100 on local
-  gnodev chains. Reclaim reads deposits from events and never assumes a price.
-- **The analyzer is heuristic** and works per package. [`docs/analyzer-rules.md`](docs/analyzer-rules.md) lists what
-  it can miss.
-- **Not tested yet:** signing with the real Adena wallet (Reclaim all, and Deposit Guard wrapping Adena), alert
-  delivery by Telegram, Discord or email, and the deployment on Onyx.
+## Proof you can check
 
-## Packages
+- **Tested on a real gno.land node:** 5 scenarios, all passing ([`reclaim_refunds.txtar`](realms/testdata/reclaim_refunds.txtar)):
+  1. On an unfair board, a moderator deletes Alice's post and **receives her refund**.
+  2. On a fair board, the moderator **can't** delete it, only hide it. Alice deletes it and gets her own refund.
+  3. Alice reclaims through the registry and gets the refund: 3,362 bytes freed, 336,200 ugnot back.
+  4. A call to `drain` **also locks GNOT in `unfairbook`**, an app Alice never called.
+  5. "Reclaim all" sent as a script, exactly as the website does it.
+- **Hidden deposits, measured:** on a local chain, Guard's trial run of `drain.Greet` showed 2.0455 GNOT locked in
+  `drain` plus **0.3579 GNOT in `unfairbook`**. After signing, the chain's own records showed the same 2.4034 GNOT.
+- **Real wallet:** a fairbook post reclaimed with Adena on a local chain got its full 0.5392 GNOT deposit back.
+- **Fairness has a small cost:** a fair post uses 31% more storage than an unfair one (3,429 bytes vs 2,622),
+  because it records the owner. Measured, not estimated ([`docs/mechanics.md`](docs/mechanics.md)).
+- **Automated tests on every push:** 37 Gno, 19 Go and 15 TypeScript tests, plus 6 browser tests against a local
+  setup.
 
-Namespace: `nym-deleo123`. Change it with `scripts/set-namespace.sh`.
+## On the chain
 
-| Package | Path | Status |
+Namespace `nym-deleo123`.
+
+| Package | What it is | Path |
 |---|---|---|
-| Owned store | `gno.land/p/nym-deleo123/reclaim/owned` | Not on Onyx yet |
-| Storage terms | `gno.land/p/nym-deleo123/reclaim/terms` | Not on Onyx yet |
-| Size estimates | `gno.land/p/nym-deleo123/reclaim/size` | Not on Onyx yet |
-| Registry | `gno.land/r/nym-deleo123/reclaim/registry` | Not on Onyx yet |
-| Fairness index | `gno.land/r/nym-deleo123/reclaim/index` | Not on Onyx yet |
-| Home page | `gno.land/r/nym-deleo123/reclaim/home` | Not on Onyx yet |
-| Demo realms | `gno.land/r/nym-deleo123/reclaim/demo/{unfairbook,fairbook,expiringboard,drain}` | Not on Onyx yet |
+| Owned store | Storage where only the owner can delete | `gno.land/p/nym-deleo123/reclaim/owned` |
+| Storage terms | An app's storage rules, readable on chain | `gno.land/p/nym-deleo123/reclaim/terms` |
+| Size estimates | How many bytes a record uses | `gno.land/p/nym-deleo123/reclaim/size` |
+| Registry | One-click reclaim across apps | `gno.land/r/nym-deleo123/reclaim/registry` |
+| Fairness index | Grades, published on chain | `gno.land/r/nym-deleo123/reclaim/index` |
+| Home page | Overview on gno.land | `gno.land/r/nym-deleo123/reclaim/home` |
+| Demo apps | `fairbook` (fair), `unfairbook` (unfair), `expiringboard`, `drain` | `gno.land/r/nym-deleo123/reclaim/demo/…` |
 
-All ten deploy in order with `scripts/deploy.sh`, tested on a fresh local chain.
+**Mainnet** (`gnoland-1`): deploying. **Onyx testnet**: all ten submitted, waiting for Onyx's package approver.
 
-## Repository
+## For developers
 
+Make your app fair with `owned`: only the owner of a record can free it, so the refund goes to whoever paid.
+
+```go
+import (
+	"gno.land/p/nym-deleo123/reclaim/owned"
+	"gno.land/p/nym-deleo123/reclaim/terms"
+)
+
+var posts = owned.New(terms.Fair())
+
+func AddPost(cur realm, body string) string { return posts.Put(cur.Previous().Address(), "", body) }
+func Release(cur realm, id string)          { posts.Release(cur.Previous().Address(), id) } // owner only
 ```
-realms/            Gno packages, realms and the real-node integration test
-cmd/reclaim        CLI: scan, lint, estimate, simulate, leak-check, codemod
-internal/          chain client (RPC, tx-indexer, event decoding) and PostgreSQL store
-services/          indexer, REST API, analyzer, notifier
-packages/sdk       TypeScript: API client, chain queries, dry runs, tx builders, Adena, React widgets
-packages/ui        shared React components
-apps/web           Next.js website
-apps/extension     Deposit Guard (Chrome MV3)
-scripts/           local chain, demo data, namespace, deploy, integration test
-docs/              mechanics, builders, deployment, analyzer rules, attribution, governance
-```
 
-## Docs
+Then register it so your users can reclaim from the Reclaim website. Full guide: [`docs/builders.md`](docs/builders.md).
 
-- [`docs/mechanics.md`](docs/mechanics.md): how deposits and refunds work, with sources and measured numbers.
-- [`docs/builders.md`](docs/builders.md): make your realm fair in ten lines, storage terms, lint in CI.
-- [`docs/deployment.md`](docs/deployment.md): run the full stack locally, run the tests, deploy the realms.
-- [`docs/analyzer-rules.md`](docs/analyzer-rules.md): every rule and how grades are computed.
-- [`docs/attribution.md`](docs/attribution.md): who paid for which bytes, and what it would take to know for any realm.
-- [`docs/governance.md`](docs/governance.md): proposals to make deposits fair by default.
-
-## Run it locally
-
-Linux, macOS or WSL, with `gnodev`, `gno` and `gnokey` installed ([details](docs/deployment.md)).
+Check any app for unfair storage:
 
 ```sh
-scripts/dev.sh -node-rpc-listener 0.0.0.0:26657      # local chain with every Reclaim realm
-scripts/seed-local.sh                                # demo activity
-RPC_URL=http://<wsl-ip>:26657 docker compose up -d   # indexer, API, Postgres
-pnpm install && pnpm --filter @reclaim/sdk build && pnpm --filter @reclaim/web dev   # http://localhost:3000
+go run ./cmd/reclaim lint -format sarif path/to/your/realm   # SARIF works with GitHub code scanning
 ```
+
+## What it can't do (yet)
+
+- **The chain still pays refunds to whoever deletes.** Reclaim works around it; fixing it for every app needs a
+  change to gno.land itself. Proposals: [`docs/governance.md`](docs/governance.md).
+- **"Who paid for which bytes" is exact only in apps that record owners.** For other apps, Reclaim shows which
+  addresses received more refunds than they paid. Exact tracking for every app needs a replay node (design in
+  [`docs/attribution.md`](docs/attribution.md), not built).
+- **Guard can't trial-run scripts or code uploads**, because gno.land requires a real signature for those. It says
+  so instead of guessing.
+- **Grades come from automatic code analysis** and can miss things. [`docs/analyzer-rules.md`](docs/analyzer-rules.md)
+  lists every rule.
+- **Not tested yet:** alert delivery by Telegram, Discord or email.
+
+## Run it yourself
+
+- **Locally:** chain, demo data, backend and website in four commands. See [`docs/deployment.md`](docs/deployment.md).
+- **Hosting for free:** Vercel, Render and UptimeRobot. See [`docs/hosting.md`](docs/hosting.md).
+- **Deploy the on-chain code:** `scripts/deploy.sh <your-gnokey-key>`. It publishes everything to mainnet in the right
+  order, registers your username and finishes the setup. See [`docs/deployment.md`](docs/deployment.md).
+
+## What's in this repository
+
+```
+realms/            on-chain code (Gno) and the real-node test
+cmd/reclaim        command-line tool: scan, lint, estimate, simulate
+internal/          chain client and database code
+services/          indexer, API, analyzer, notifier
+packages/sdk       TypeScript library: API client, trial runs, wallet, React widgets
+packages/ui        shared website components
+apps/web           the website (Next.js)
+apps/extension     Deposit Guard browser extension
+scripts/           local chain, demo data, deploy, tests
+docs/              how it works, guides and design notes
+```
+
+## Glossary
+
+- **GNOT**: gno.land's coin. **ugnot**: one millionth of a GNOT.
+- **Realm**: an app on gno.land, with its own stored data. **Package**: reusable code, without stored data.
+- **Storage deposit**: GNOT locked while an app stores your data.
+- **Adena**: a gno.land wallet, as a browser extension.
 
 ## License
 
-Apache-2.0, see [`LICENSE`](LICENSE).
+Apache-2.0. See [`LICENSE`](LICENSE).
