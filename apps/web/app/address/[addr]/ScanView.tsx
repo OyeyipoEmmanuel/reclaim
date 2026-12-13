@@ -97,7 +97,15 @@ export function ScanView({
       setLive(m);
       return m;
     } catch (e) {
-      setLiveErr(e instanceof Error ? e.message : String(e));
+      // Node errors carry a Go stack trace; show a plain sentence instead.
+      const msg = e instanceof Error ? e.message : String(e);
+      setLiveErr(
+        /package not found|InvalidPkgPath/i.test(msg)
+          ? "Reclaim isn't live on this network yet, so nothing can be reclaimed here for now."
+          : /fetch|network|timed? ?out/i.test(msg)
+            ? "The chain node didn't answer. Try again in a moment."
+            : "Couldn't read what's reclaimable from the chain right now.",
+      );
       setLive({});
       return null;
     }
@@ -350,7 +358,7 @@ export function ScanView({
               </dl>
             </>
           )}
-          {liveErr && <p className="mt-6 font-mono text-[13px] text-ash-light">Couldn&apos;t read the registry on chain: {liveErr}</p>}
+          {liveErr && <p className="mt-6 text-[14px] text-ash-light">{liveErr}</p>}
         </Container>
       </section>
 
