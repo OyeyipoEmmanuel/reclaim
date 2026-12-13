@@ -45,9 +45,10 @@ jobs:
           1. Download the zip below and unzip it.
           2. Open `chrome://extensions` and turn on **Developer mode** (top right).
           3. Click **Load unpacked** and pick the unzipped folder.
-          4. Click the Deposit Guard icon and add your chain's node under
-             "Chain nodes" as `chainid=https://rpc-address` (a local gnodev chain
-             `dev` at `http://localhost:26657` is set up already).
+          4. That's it. gno.land mainnet (`gnoland-1`), the Onyx testnet and a
+             local gnodev chain are set up already. For another chain, click the
+             Deposit Guard icon and add `chainid=https://rpc-address` under
+             "Chain nodes".
 
           **Try it**: on any gno.land site, use Adena to sign a call. The Deposit
           Guard box appears before Adena's window. Nothing is signed or sent by
