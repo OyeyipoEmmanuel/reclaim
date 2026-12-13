@@ -8,7 +8,7 @@
 Find the GNOT you have locked in gno.land apps, see it coming before you sign, and get it back.</p>
 
 <p align="center">
-  <a href="https://reclaim-pearl.vercel.app"><b>Website</b></a> ·
+  <a href="https://usereclaim.vercel.app"><b>Website</b></a> ·
   <a href="https://github.com/OyeyipoEmmanuel/reclaim/releases/latest"><b>Browser extension</b></a> ·
   <a href="https://gno.land/r/nym-deleo123/reclaim/home"><b>On gno.land</b></a>
 </p>
@@ -50,7 +50,7 @@ Every number Reclaim shows says where it comes from: **read from the chain**, **
 
 **On the website** (nothing to install):
 
-1. Open **https://reclaim-pearl.vercel.app**.
+1. Open **https://usereclaim.vercel.app**.
 2. Paste a gno.land address (`g1…`) and press **Scan**, or connect your Adena wallet.
 3. If anything is reclaimable, tick it and press **Reclaim**. Approve in Adena.
 4. To check a transaction before signing it, use the **Guard** page.
