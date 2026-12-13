@@ -46,6 +46,8 @@ func main() {
 	reportDir := env("REPORT_DIR", "reports")
 	reportBase := env("REPORT_BASE_URL", "")
 	prefix := env("REALM_PREFIX", "gno.land/r/")
+	// Pause between realms so a full run doesn't flood a shared public node.
+	delay, _ := time.ParseDuration(env("REALM_DELAY", "0s"))
 
 	var db *store.Store
 	if dsn := os.Getenv("DATABASE_URL"); dsn != "" {
@@ -73,7 +75,10 @@ func main() {
 		Height:      height,
 		Methodology: "docs/analyzer-rules.md (grades = declared terms + static analysis + event-derived leakage)",
 	}
-	for _, p := range paths {
+	for i, p := range paths {
+		if i > 0 && delay > 0 {
+			time.Sleep(delay)
+		}
 		files, err := analyzer.FetchOnChain(ctx, rpc, p)
 		if err != nil || len(files) == 0 {
 			log.Warn("skip", "realm", p, "err", err)
