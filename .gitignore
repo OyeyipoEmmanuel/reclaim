@@ -15,3 +15,7 @@ gnodev-data/
 playwright-report/
 test-results/
 *.tsbuildinfo
+
+# Private notes for the hackathon submission, not part of the project
+docs/submission.md
+docs/demo-script.md

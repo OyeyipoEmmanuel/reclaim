@@ -10,8 +10,7 @@ Find the GNOT you have locked in gno.land apps, see it coming before you sign, a
 <p align="center">
   <a href="https://reclaim-pearl.vercel.app"><b>Website</b></a> ·
   <a href="https://github.com/OyeyipoEmmanuel/reclaim/releases/latest"><b>Browser extension</b></a> ·
-  <a href="https://gno.land/r/nym-deleo123/reclaim/home"><b>On gno.land</b></a> ·
-  <a href="docs/demo-script.md"><b>Demo</b></a>
+  <a href="https://gno.land/r/nym-deleo123/reclaim/home"><b>On gno.land</b></a>
 </p>
 
 ---
