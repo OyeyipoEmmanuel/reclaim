@@ -177,6 +177,23 @@ docs/              how it works, guides and design notes
 - **Storage deposit**: GNOT locked while an app stores your data.
 - **Adena**: a gno.land wallet, as a browser extension.
 
+## Credits
+
+Reclaim is built on these open-source projects. Thank you to their authors.
+
+| Project | Used for | License |
+|---|---|---|
+| [gno.land](https://github.com/gnolang/gno) | The chain, the Gno language, `gnokey`, `gnodev`, and the `avl`, `uassert` and `testutils` packages | GNO Network General Public License |
+| [tx-indexer](https://github.com/gnolang/tx-indexer) | Reading the chain's transaction history | Apache-2.0 |
+| [gno-js-client](https://github.com/gnolang/gno-js-client) and [tm2-js-client](https://github.com/gnolang/tm2-js-client) | Talking to gno.land from TypeScript | Apache-2.0 |
+| [Adena](https://adena.app) | Wallet used to sign Reclaim and Guard actions | — (not bundled; users install it) |
+| [pgx](https://github.com/jackc/pgx) and [PostgreSQL](https://www.postgresql.org) | Database | MIT / PostgreSQL License |
+| [React](https://react.dev) | Website and extension UI | MIT |
+| [WXT](https://wxt.dev) | Building the browser extension | MIT |
+| [Tailwind CSS](https://tailwindcss.com) | Styling | MIT |
+| [Motion](https://motion.dev) | Animations | MIT |
+| [Turborepo](https://turbo.build), [TypeScript](https://www.typescriptlang.org), [Vitest](https://vitest.dev), [Playwright](https://playwright.dev) | Build and tests | MIT / Apache-2.0 |
+
 ## License
 
 Apache-2.0. See [`LICENSE`](LICENSE).
