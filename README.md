@@ -109,8 +109,9 @@ Namespace `nym-deleo123`.
 | Home page | Overview on gno.land | `gno.land/r/nym-deleo123/reclaim/home` |
 | Demo apps | `fairbook` (fair), `unfairbook` (unfair), `expiringboard`, `drain` | `gno.land/r/nym-deleo123/reclaim/demo/…` |
 
-**Onyx testnet** (`onyx-1`): all ten live. **Mainnet** (`gnoland-1`): eight live; `demo/drain` and `home` have passed
-the checks and are waiting to be enabled.
+All ten packages are live on **gno.land mainnet** (`gnoland-1`) and on the **Onyx testnet** (`onyx-1`), at the same paths:
+[mainnet home page](https://gno.land/r/nym-deleo123/reclaim/home) ·
+[testnet home page](https://onyx.testnets.gno.land/r/nym-deleo123/reclaim/home).
 
 ## For developers
 

@@ -4,7 +4,7 @@
 #   scripts/deploy.sh <gnokey-key-name>
 #
 # Defaults target gno.land mainnet (gnoland-1). Override with env vars:
-#   Onyx testnet: REMOTE=https://gno-onyx-rpc.bonynode.online:443 CHAIN_ID=onyx-1
+#   Onyx testnet: REMOTE=https://rpc.onyx.testnets.gno.land:443 CHAIN_ID=onyx-1
 #   GAS_FEE=150000ugnot  GAS_WANTED=100000000   (publishes used 10-45M gas on Onyx)
 #   WAIT_LIVE=900   seconds to wait for each round to be enabled before stopping
 #                   (default 900 on mainnet, whose approver is automatic; 0 elsewhere)
