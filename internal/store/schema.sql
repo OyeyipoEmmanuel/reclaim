@@ -36,6 +36,8 @@ CREATE TABLE IF NOT EXISTS deposit_event (
 );
 CREATE INDEX IF NOT EXISTS deposit_event_signer_realm ON deposit_event (signer, realm);
 CREATE INDEX IF NOT EXISTS deposit_event_realm ON deposit_event (realm, height);
+-- Events still waiting for creditEnabled to say who paid.
+CREATE INDEX IF NOT EXISTS deposit_event_unsigned ON deposit_event (tx_hash) WHERE signer = '';
 
 -- Realm totals sampled from vm/qstorage, used for reconciliation.
 CREATE TABLE IF NOT EXISTS realm_totals (
@@ -65,6 +67,7 @@ CREATE TABLE IF NOT EXISTS package_deploy (
     PRIMARY KEY (tx_hash, pkg_path)
 );
 CREATE INDEX IF NOT EXISTS package_deploy_creator ON package_deploy (creator);
+CREATE INDEX IF NOT EXISTS package_deploy_path ON package_deploy (pkg_path, height);
 
 -- Path A: records written through p/reclaim/owned (exact attribution).
 CREATE TABLE IF NOT EXISTS owned_record (

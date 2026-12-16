@@ -55,10 +55,46 @@ func (s *Store) SaveBatch(ctx context.Context, txs []chain.Tx, checkpointID stri
 				return fmt.Errorf("tx %s: %w", txs[i].Hash, err)
 			}
 		}
+		if err := creditEnabled(ctx, q); err != nil {
+			return fmt.Errorf("credit enabled packages: %w", err)
+		}
 		_, err := q.Exec(ctx, `INSERT INTO checkpoint (id, height, updated_at) VALUES ($1,$2,now())
 			ON CONFLICT (id) DO UPDATE SET height=EXCLUDED.height, updated_at=now()`, checkpointID, to)
 		return err
 	})
+}
+
+// creditEnabled assigns deposits from MsgEnablePackage to whoever uploaded the
+// package. On networks that park new packages, the upload locks nothing: the
+// deposit is taken from the creator later, in the approver's transaction, which
+// carries no signer here. It covers every event still without a payer, so rows
+// stored before this existed are fixed by the next batch.
+func creditEnabled(ctx context.Context, q pgx.Tx) error {
+	// The package's own deposit: the latest upload of that path before it was enabled.
+	if _, err := q.Exec(ctx, `
+		WITH en AS (
+			SELECT e.tx_hash, e.ev_idx, e.bytes_delta, e.fee_delta, d.tx_hash AS upload_tx, d.pkg_path, d.creator
+			FROM deposit_event e
+			JOIN tx t ON t.hash = e.tx_hash AND 'MsgEnablePackage' = ANY(t.msg_types)
+			CROSS JOIN LATERAL (
+				SELECT p.tx_hash, p.pkg_path, p.creator FROM package_deploy p
+				WHERE p.pkg_path = e.realm AND p.height <= e.height ORDER BY p.height DESC LIMIT 1) d
+			WHERE e.signer = '' AND e.fee_delta > 0
+		), pd AS (
+			UPDATE package_deploy p SET code_bytes = en.bytes_delta, fee_delta = en.fee_delta
+			FROM en WHERE p.tx_hash = en.upload_tx AND p.pkg_path = en.pkg_path
+		)
+		UPDATE deposit_event e SET signer = en.creator
+		FROM en WHERE e.tx_hash = en.tx_hash AND e.ev_idx = en.ev_idx`); err != nil {
+		return err
+	}
+	// Storage its init() changed in other realms, when the tx enabled just that package.
+	_, err := q.Exec(ctx, `
+		UPDATE deposit_event e SET signer = s.signer
+		FROM deposit_event s, tx t
+		WHERE e.signer = '' AND s.tx_hash = e.tx_hash AND s.signer <> ''
+		  AND t.hash = e.tx_hash AND t.msg_types = ARRAY['MsgEnablePackage']`)
+	return err
 }
 
 func saveTx(ctx context.Context, q pgx.Tx, t *chain.Tx) error {

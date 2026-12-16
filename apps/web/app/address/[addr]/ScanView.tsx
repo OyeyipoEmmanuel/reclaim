@@ -151,7 +151,11 @@ export function ScanView({
   const nowTotal = sum(reclaimable, estRefund);
   const laterTotal = sum(allRows.filter((r) => r.status === "reclaimable_later"), (r) => r.net_locked_ugnot);
   const unknownTotal = sum(allRows.filter((r) => r.status === "unknown"), (r) => r.net_locked_ugnot);
-  const permTotal = sum(allRows.filter((r) => r.status === "permanent"), (r) => r.net_locked_ugnot) + permanent.reduce((a, p) => a + p.locked_ugnot, 0);
+  // A package's own deposit is already part of its realm's row; only add it when that row is counted elsewhere.
+  const counted = new Set(allRows.filter((r) => r.status === "permanent" || r.status === "unknown").map((r) => r.realm));
+  const permTotal =
+    sum(allRows.filter((r) => r.status === "permanent"), (r) => r.net_locked_ugnot) +
+    permanent.filter((p) => !counted.has(p.pkg_path)).reduce((a, p) => a + p.locked_ugnot, 0);
   const selRows = reclaimable.filter((r) => sel.has(r.realm));
   const selTotal = sum(selRows, estRefund);
   const txCount = Math.max(1, Math.ceil(selRows.length / 20));
@@ -563,7 +567,7 @@ function Packages({ list }: { list: PermanentDeposit[] }) {
   return (
     <div className="mt-16">
       <h2 className="text-h3 text-black">Package uploads</h2>
-      <p className="mt-1 text-ui text-smoke">Code can never be deleted, so these deposits never come back.</p>
+      <p className="mt-1 text-ui text-smoke">Code can never be deleted, so these deposits never come back. They are part of the total above.</p>
       <ul className="mt-4 list-none border-t border-black p-0">
         {list.map((p) => (
           <li key={p.pkg_path + p.height} className="flex flex-wrap items-center justify-between gap-3 border-b border-ash-light py-3">
@@ -572,7 +576,12 @@ function Packages({ list }: { list: PermanentDeposit[] }) {
               <MonoText value={p.pkg_path} max={48} className="text-mono text-black" />
               {p.reupload && <span className="font-mono text-[12px] text-smoke">uploaded more than once</span>}
             </span>
-            <Amount ugnot={p.locked_ugnot} p="chain-event" className="text-mono text-black" />
+            {/* Every upload locks something, so 0 means the deposit hasn't been matched to it, or it isn't live yet. */}
+            {p.locked_ugnot > 0 ? (
+              <Amount ugnot={p.locked_ugnot} p="chain-event" className="text-mono text-black" />
+            ) : (
+              <span className="font-mono text-[13px] text-smoke">not counted yet</span>
+            )}
           </li>
         ))}
       </ul>

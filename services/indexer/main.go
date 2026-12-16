@@ -58,6 +58,7 @@ type Indexer struct {
 
 	lastReconcile time.Time
 	reconciledTo  int64
+	unsampled     []string // realms whose vm/qstorage total is still to be read
 }
 
 func (ix *Indexer) Run(ctx context.Context) {
@@ -118,13 +119,20 @@ func (ix *Indexer) step(ctx context.Context) (bool, error) {
 	return to >= head, nil
 }
 
-// reconcile samples params and vm/qstorage for realms touched since the last run,
-// then refreshes the materialized views.
+// sampleBudget caps how long one reconcile reads realm totals. After a restart
+// every realm is due, and a slow node must not hold up indexing meanwhile.
+const sampleBudget = 20 * time.Second
+
+// reconcile refreshes the materialized views, then samples params and
+// vm/qstorage for realms touched since the last run.
 func (ix *Indexer) reconcile(ctx context.Context) {
 	ix.lastReconcile = time.Now()
 	h, err := ix.db.Checkpoint(ctx, checkpointID)
 	if err != nil {
 		return
+	}
+	if err := ix.db.RefreshViews(ctx); err != nil {
+		ix.log.Warn("refresh views", "err", err)
 	}
 	for _, k := range paramKeys {
 		if v, err := ix.rpc.Param(ctx, k); err == nil {
@@ -133,18 +141,18 @@ func (ix *Indexer) reconcile(ctx context.Context) {
 	}
 	realms, err := ix.db.TouchedRealms(ctx, ix.reconciledTo)
 	if err == nil {
-		for _, r := range realms {
-			rs, err := ix.rpc.Storage(ctx, r)
-			if err != nil {
-				ix.log.Debug("qstorage", "realm", r, "err", err)
-				continue
-			}
-			_ = ix.db.SaveRealmTotals(ctx, r, h, rs)
-		}
+		ix.unsampled = append(ix.unsampled, realms...)
 		ix.reconciledTo = h
 	}
-	if err := ix.db.RefreshViews(ctx); err != nil {
-		ix.log.Warn("refresh views", "err", err)
+	for until := time.Now().Add(sampleBudget); len(ix.unsampled) > 0 && time.Now().Before(until) && ctx.Err() == nil; {
+		r := ix.unsampled[0]
+		ix.unsampled = ix.unsampled[1:]
+		rs, err := ix.rpc.Storage(ctx, r)
+		if err != nil {
+			ix.log.Debug("qstorage", "realm", r, "err", err)
+			continue
+		}
+		_ = ix.db.SaveRealmTotals(ctx, r, h, rs)
 	}
 }
 
