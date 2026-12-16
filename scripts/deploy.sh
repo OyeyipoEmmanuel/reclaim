@@ -21,6 +21,7 @@ CHAIN_ID="${CHAIN_ID:-gnoland-1}"
 GAS_FEE="${GAS_FEE:-150000ugnot}"
 GAS_WANTED="${GAS_WANTED:-100000000}"
 if [ "$CHAIN_ID" = gnoland-1 ]; then WAIT_LIVE="${WAIT_LIVE:-900}"; else WAIT_LIVE="${WAIT_LIVE:-0}"; fi
+TRIES="${TRIES:-8}"; RETRY_WAIT="${RETRY_WAIT:-5}"
 case "$CHAIN_ID" in
   gnoland-1) WEB=https://gno.land ;;
   onyx-1) WEB=https://onyx.testnets.gno.land ;;
@@ -43,21 +44,41 @@ ROUNDS=(
 )
 [ -n "${ONLY:-}" ] && ROUNDS=("$ONLY")
 
-status() { # live | inert (parked, waiting for an approver) | absent
-  local data; data="$(printf '%s' "$1" | base64 | tr -d '\n')"
-  curl -s -m 20 "${REMOTE%/}/abci_query?path=%22vm/qpkgmeta_json%22&data=%22${data}%22" \
-    | grep -o '"Data": *"[^"]*"' | sed 's/.*"\([^"]*\)"$/\1/' | base64 -d 2>/dev/null \
-    | grep -o '"status":"[a-z]*"' | cut -d'"' -f4 || true
+# Ask the node a read-only question and print the decoded answer. A slow node is
+# retried; returns 1 if it never gives a clean answer, so that silence is never
+# mistaken for "not there".
+query() { # query <path> <data>
+  local data resp try; data="$(printf '%s' "$2" | base64 | tr -d '\n' | sed 's/+/%2B/g; s/=/%3D/g')"
+  for try in $(seq 1 "$TRIES"); do
+    resp="$(curl -s -m 45 "${REMOTE%/}/abci_query?path=%22$1%22&data=%22${data}%22" || true)"
+    if grep -q '"Error": *null' <<<"$resp" && grep -q '"Data": *"' <<<"$resp"; then
+      grep -o '"Data": *"[^"]*"' <<<"$resp" | sed 's/.*"\([^"]*\)"$/\1/' | base64 -d
+      return 0
+    fi
+    [ "$try" -lt "$TRIES" ] && sleep "$RETRY_WAIT"
+  done
+  echo "No clear answer from $REMOTE after $TRIES tries." >&2
+  return 1
 }
 
-qeval() { # evaluate a read-only expression on chain, print the result
-  local data; data="$(printf '%s' "$1" | base64 | tr -d '\n')"
-  curl -s -m 20 "${REMOTE%/}/abci_query?path=%22vm/qeval%22&data=%22${data}%22" \
-    | grep -o '"Data": *"[^"]*"' | sed 's/.*"\([^"]*\)"$/\1/' | base64 -d 2>/dev/null || true
+status() { # live | inert (parked, waiting for an approver) | absent
+  local out; out="$(query vm/qpkgmeta_json "$1")" || return 1
+  out="$(grep -o '"status":"[a-z]*"' <<<"$out" | cut -d'"' -f4)" || return 1
+  echo "$out"
 }
+
+qeval() { query vm/qeval "$1"; } # evaluate a read-only expression on chain
+
+# Who owns the username: prints the address, or nothing if it's unregistered.
+name_owner() {
+  local out; out="$(query vm/qeval "gno.land/r/sys/users.ResolveName(\"$NS\")")" || return 1
+  grep -o 'g1[0-9a-z]\{38\}' <<<"$out" | head -1 || true
+}
+
+stop() { echo "$* Nothing was guessed; run the same command again to continue."; exit 1; }
 
 # Fail fast if the node doesn't answer.
-got="$(curl -s -m 20 "${REMOTE%/}/status" | grep -o '"network": *"[^"]*"' | sed 's/.*"\([^"]*\)"$/\1/')" || true
+got="$(curl -s -m 45 --retry 5 --retry-all-errors "${REMOTE%/}/status" | grep -o '"network": *"[^"]*"' | sed 's/.*"\([^"]*\)"$/\1/')" || true
 if [ -z "$got" ]; then echo "No answer from $REMOTE. Set REMOTE to another node for $CHAIN_ID."; exit 1; fi
 if [ "$got" != "$CHAIN_ID" ]; then echo "$REMOTE is on chain $got, not $CHAIN_ID."; exit 1; fi
 echo "Node $REMOTE is on $CHAIN_ID."
@@ -76,15 +97,40 @@ ask_pw() {
   [ -n "$PW" ] || { echo "No password given."; exit 1; }
 }
 
-call() { # call <pkgpath> <func> [args...]
-  local pkg="$1" fn="$2"; shift 2
+# Send a transaction, retrying only when the node didn't answer. The first
+# argument is a check that says whether it already went through: a timeout can
+# hide a transaction that landed, so look before sending it again.
+send() { # send <check> <gnokey args...>
+  local check="$1" try log; shift
+  log="$(mktemp)"; ask_pw
+  for try in 1 2 3 4 5; do
+    if printf '%s\n' "$PW" | gnokey maketx "$@" \
+      -gas-fee "$GAS_FEE" -gas-wanted "$GAS_WANTED" \
+      -broadcast -chainid "$CHAIN_ID" -remote "$REMOTE" \
+      -insecure-password-stdin ${GNOKEY_FLAGS:-} "$KEY" 2>&1 | tee "$log"; then rm -f "$log"; return 0; fi
+    if ! grep -qiE 'deadline exceeded|unable to send request|timed? ?out|connection re|\bEOF\b|bad gateway|service unavailable|gateway time' "$log"; then rm -f "$log"; return 1; fi
+    echo "The node didn't answer in time. Checking whether it went through..."
+    sleep "$((RETRY_WAIT * 4))"
+    local rc=0; $check || rc=$?
+    if [ "$rc" = 0 ]; then echo "It went through."; rm -f "$log"; return 0; fi
+    if [ "$rc" = 2 ]; then rm -f "$log"; stop "Couldn't tell whether the transaction went through."; fi
+    echo "It didn't; trying again."
+  done
+  rm -f "$log"; stop "The node kept timing out."
+}
+
+# Checks for send: 0 = done, 1 = not done, 2 = the node didn't say.
+pkg_sent() { local st; st="$(status "$path")" || return 2; [ "$st" != absent ]; }
+name_registered() { local o; o="$(name_owner)" || return 2; [ -n "$o" ]; }
+bootstrapped() { local n; n="$(qeval "gno.land/r/$NS/reclaim/index.admins.Size()")" || return 2; [ "$n" != "(0 int)" ]; }
+registered() { local r; r="$(qeval "gno.land/r/$NS/reclaim/registry.IsRegistered(\"gno.land/r/$NS/reclaim/demo/$demo\")")" || return 2; [ "$r" = "(true bool)" ]; }
+
+call() { # call <check> <pkgpath> <func> [args...]
+  local check="$1" pkg="$2" fn="$3"; shift 3
   local a=(); for x in "$@"; do a+=(-args "$x"); done
   ask_pw
   echo "call   $pkg.$fn $*"
-  printf '%s\n' "$PW" | gnokey maketx call -pkgpath "$pkg" -func "$fn" "${a[@]}" \
-    -gas-fee "$GAS_FEE" -gas-wanted "$GAS_WANTED" \
-    -broadcast -chainid "$CHAIN_ID" -remote "$REMOTE" \
-    -insecure-password-stdin ${GNOKEY_FLAGS:-} "$KEY"
+  send "$check" call -pkgpath "$pkg" -func "$fn" "${a[@]}" || exit 1
   sleep 3
 }
 
@@ -93,12 +139,12 @@ call() { # call <pkgpath> <func> [args...]
 if [[ "$NS" == nym-* ]]; then
   me="$(gnokey list ${GNOKEY_FLAGS:-} 2>/dev/null | grep -E "[ .*]$KEY \(" | grep -o 'g1[0-9a-z]\{38\}' | head -1 || true)"
   [ -n "$me" ] || { echo "No gnokey key named $KEY."; exit 1; }
-  owner="$(qeval "gno.land/r/sys/users.ResolveName(\"$NS\")" | grep -o 'g1[0-9a-z]\{38\}' | head -1 || true)"
+  owner="$(name_owner)" || stop "Couldn't check who owns $NS."
   if [ -z "$owner" ]; then
     echo "Username $NS isn't registered on $CHAIN_ID; registering it to $me."
-    call gno.land/r/sys/namereg/v0 Register "$NS"
+    call name_registered gno.land/r/sys/namereg/v0 Register "$NS"
     for _ in $(seq 1 20); do
-      owner="$(qeval "gno.land/r/sys/users.ResolveName(\"$NS\")" | grep -o 'g1[0-9a-z]\{38\}' | head -1 || true)"
+      owner="$(name_owner)" || stop "Couldn't check who owns $NS."
       [ -n "$owner" ] && break; sleep 3
     done
   fi
@@ -117,20 +163,16 @@ for items in "${ROUNDS[@]}"; do
     kind="${item%%/*}"; rest="${item#*/}"
     dir="$ROOT/realms/$kind/$NS/reclaim/$rest"
     path="gno.land/$kind/$NS/reclaim/$rest"
-    st="$(status "$path")"
+    st="$(status "$path")" || stop "Couldn't check $path."
     case "$st" in
       live) echo "skip   $path (live)"; continue ;;
       inert) echo "parked $path (waiting for a package approver)"; waiting="$waiting $path"; continue ;;
     esac
     ask_pw
     echo "deploy $path"
-    printf '%s\n' "$PW" | gnokey maketx addpkg \
-      -pkgdir "$dir" -pkgpath "$path" \
-      -gas-fee "$GAS_FEE" -gas-wanted "$GAS_WANTED" \
-      -broadcast -chainid "$CHAIN_ID" -remote "$REMOTE" \
-      -insecure-password-stdin ${GNOKEY_FLAGS:-} "$KEY"
+    send pkg_sent addpkg -pkgdir "$dir" -pkgpath "$path" || exit 1
     # Wait until it's live or parked, so the next tx signs with the updated sequence.
-    for _ in $(seq 1 40); do st="$(status "$path")"; [ "$st" = live ] || [ "$st" = inert ] && break; sleep 3; done
+    for _ in $(seq 1 40); do st="$(status "$path")" || stop "Couldn't check $path."; [ "$st" = live ] || [ "$st" = inert ] && break; sleep 3; done
     case "$st" in
       live) sleep 3 ;;
       inert) echo "parked $path (waiting for a package approver)"; waiting="$waiting $path"; sleep 3 ;;
@@ -143,7 +185,7 @@ for items in "${ROUNDS[@]}"; do
     end=$(( $(date +%s) + WAIT_LIVE ))
     while [ -n "$waiting" ] && [ "$(date +%s)" -lt "$end" ]; do
       sleep 20; still=""
-      for w in $waiting; do [ "$(status "$w")" = live ] && echo "live   $w" || still="$still $w"; done
+      for w in $waiting; do [ "$(status "$w" || true)" = live ] && echo "live   $w" || still="$still $w"; done
       waiting="$still"
     done
   fi
@@ -168,13 +210,14 @@ if [ -n "$parked" ]; then
 fi
 
 # Setup, once everything is live. Each step is skipped if already done.
-if [ "$(qeval "gno.land/r/$NS/reclaim/index.admins.Size()")" = "(0 int)" ]; then
-  call "gno.land/r/$NS/reclaim/index" Bootstrap
-fi
+ensure() { # ensure <check> <pkgpath> <func>
+  local rc=0; "$1" || rc=$?
+  [ "$rc" = 2 ] && stop "Couldn't check the setup."
+  if [ "$rc" = 1 ]; then call "$@"; fi
+}
+ensure bootstrapped "gno.land/r/$NS/reclaim/index" Bootstrap
 for demo in fairbook expiringboard; do
-  if [ "$(qeval "gno.land/r/$NS/reclaim/registry.IsRegistered(\"gno.land/r/$NS/reclaim/demo/$demo\")")" != "(true bool)" ]; then
-    call "gno.land/r/$NS/reclaim/demo/$demo" RegisterWithReclaim
-  fi
+  ensure registered "gno.land/r/$NS/reclaim/demo/$demo" RegisterWithReclaim
 done
 
 echo
