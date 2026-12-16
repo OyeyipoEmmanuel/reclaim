@@ -64,13 +64,14 @@ gnokey add <key-name> --recover   # once: import your wallet's seed phrase
 scripts/deploy.sh <key-name>
 ```
 
-For the Onyx testnet: `REMOTE=https://gno-onyx-rpc.bonynode.online:443 CHAIN_ID=onyx-1 scripts/deploy.sh <key-name>`.
+For the Onyx testnet: `REMOTE=https://rpc.onyx.testnets.gno.land:443 CHAIN_ID=onyx-1 scripts/deploy.sh <key-name>`.
 
 It asks for the key's password once. Mainnet and Onyx run in **inert** mode: a new package is parked until a package
 approver (`vm:p:pkg_approvers`) enables it, and you cannot enable your own. The script submits packages in 4 rounds
-(each round only imports earlier rounds). On mainnet the approver is automatic, so the script waits up to 15 minutes
-(`WAIT_LIVE`) for each round to go live before the next; elsewhere it stops after a round that isn't live yet, and
-you re-run it later. With `ALL=1` it submits all four rounds without waiting. Don't resubmit a parked package: that
+(each round only imports earlier rounds). If a round isn't live yet, the script stops and you re-run it
+later. Mainnet's approver is automatic, but enables a package about an hour after it passes the checks; see
+https://gpas.gno.land. `ALL=1` submits all four rounds without waiting; don't use it on mainnet, which rejects a
+package whose imports aren't live yet ("does not compile"). Don't resubmit a parked package: that
 replaces it and restarts its approval. Check a package with `vm/qpkgmeta_json` (`live`, `inert` or `absent`).
 
 The storage deposit is taken when a package is **enabled**, not when it's submitted, so keep the GNOT in the wallet

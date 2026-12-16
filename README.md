@@ -109,7 +109,8 @@ Namespace `nym-deleo123`.
 | Home page | Overview on gno.land | `gno.land/r/nym-deleo123/reclaim/home` |
 | Demo apps | `fairbook` (fair), `unfairbook` (unfair), `expiringboard`, `drain` | `gno.land/r/nym-deleo123/reclaim/demo/…` |
 
-**Mainnet** (`gnoland-1`): deploying. **Onyx testnet**: all ten submitted, waiting for Onyx's package approver.
+**Onyx testnet** (`onyx-1`): all ten live. **Mainnet** (`gnoland-1`): eight live; `demo/drain` and `home` have passed
+the checks and are waiting to be enabled.
 
 ## For developers
 
@@ -151,7 +152,6 @@ go run ./cmd/reclaim lint -format sarif path/to/your/realm   # SARIF works with 
 ## Run it yourself
 
 - **Locally:** chain, demo data, backend and website in four commands. See [`docs/deployment.md`](docs/deployment.md).
-- **Hosting for free:** Vercel, Render and UptimeRobot. See [`docs/hosting.md`](docs/hosting.md).
 - **Deploy the on-chain code:** `scripts/deploy.sh <your-gnokey-key>`. It publishes everything to mainnet in the right
   order, registers your username and finishes the setup. See [`docs/deployment.md`](docs/deployment.md).
 

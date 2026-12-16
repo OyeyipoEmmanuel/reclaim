@@ -1,6 +1,6 @@
 # Render Blueprint: the Reclaim API (with the indexer and analyzer in the same
 # container) and its Postgres database, on Render's free plans, for gno.land
-# mainnet (gnoland-1). Render → New → Blueprint → pick this repository. See docs/hosting.md.
+# mainnet (gnoland-1). Render → New → Blueprint → pick this repository.
 services:
   - type: web
     name: reclaim-api

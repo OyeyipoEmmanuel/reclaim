@@ -19,3 +19,8 @@ test-results/
 # Private notes for the hackathon submission, not part of the project
 docs/submission.md
 docs/demo-script.md
+docs/hosting.md
+
+# ndemo generated files
+demo/**/audio/
+demo/**/video-raw/
